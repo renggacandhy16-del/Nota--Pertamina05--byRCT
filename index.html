@@ -1,0 +1,2839 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>SISTEM SPBU NGABENREJO — Sistem Monitoring & Anti-Pelangsir BBM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background-color: #e2e8f0;
+      color: #0f172a;
+      margin: 0;
+    }
+    /* Latar Belakang Foto SPBU Pertamina Opacity 40% */
+    .spbu-bg-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.4;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+    /* Glassmorphism untuk keterbacaan optimal */
+    .glass-card {
+      background-color: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .glass-header {
+      background-color: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .glass-nav {
+      background-color: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .plate-input {
+      font-family: "Courier New", Courier, monospace;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulseFast {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+    }
+    .animate-pulse-fast { animation: pulseFast 1.2s infinite; }
+    .tab-active { color: #059669; }
+    .tab-inactive { color: #64748b; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-200 text-slate-900 relative">
+
+  <!-- LAYER LATAR BELAKANG FOTO SPBU PERTAMINA (OPACITY 40%) -->
+  <div id="spbu-bg-layer" class="spbu-bg-layer"></div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 1: AUTH SCREEN (HYBRID: SUPABASE AUTH + AKUN LOKAL)  -->
+  <!-- ========================================================= -->
+  <div id="auth-screen" class="relative z-10 min-h-screen flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-[2px]">
+    <div class="w-full max-w-md glass-card rounded-3xl shadow-2xl overflow-hidden border border-white/60">
+      <!-- Brand Header -->
+      <div class="bg-slate-900/95 text-white p-6 text-center relative overflow-hidden">
+        <div class="inline-flex items-center justify-center bg-white px-4 py-2.5 rounded-2xl shadow-lg mb-3">
+          <svg viewBox="0 0 320 76" class="w-24 h-16" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo Pertamina">
+            <g transform="translate(4 7)">
+              <path d="M43 2 L79 2 L93 19 L61 19 Z" fill="#E31E24"/>
+              <path d="M24 23 L58 23 L39 52 L5 52 Z" fill="#0066B3"/>
+              <path d="M63 23 L96 23 L79 49 L47 49 Z" fill="#78BE20"/>
+            </g>
+            <text x="112" y="49" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="35" letter-spacing="-1.2" fill="#111820">PERTAMINA</text>
+          </svg>
+        </div>
+        <h1 class="text-xl font-extrabold tracking-tight">SISTEM SPBU NGABENREJO</h1>
+        <p class="text-xs text-slate-300 mt-1">Sistem Deteksi Pelangsir Roda Dua & Monitoring Online 24 Jam</p>
+        <div class="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px]">
+          <span id="auth-cloud-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="auth-cloud-label" class="text-slate-200 font-medium">Sistem Keamanan & Sinkronisasi Otomatis Aktif</span>
+        </div>
+      </div>
+
+      <!-- STEP B: LOGIN MASUK -->
+      <div id="login-box" class="p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Masuk ke Sistem SPBU</h2>
+            <p class="text-xs text-slate-600">Masuk menggunakan satu akun Owner perangkat ini</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">
+            OFFLINE & ONLINE
+          </span>
+        </div>
+
+        <div id="rate-limit-banner" class="hidden mb-3 p-3 rounded-xl bg-red-50 border border-red-300 text-xs text-red-700 font-semibold"></div>
+
+        <form onsubmit="handleHybridLogin(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Email atau ID Login</label>
+            <input id="login-email" type="text" required autocapitalize="none" autocorrect="off" placeholder="spbungabenrejo98@gmail.com"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white/95 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+            <div class="relative">
+              <input id="login-pass" type="password" required placeholder="••••••••"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white/95 text-sm pr-10 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <button type="button" onclick="togglePassVisibility('login-pass')" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+          <button type="submit" id="btn-login-submit"
+            class="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold tracking-wider shadow-lg transition">
+            MASUK KE APLIKASI
+          </button>
+        </form>
+
+        <div class="mt-4 pt-3 border-t border-slate-200/80 text-[11px] text-slate-500">
+          <span>Mode satu akun Owner • Data disimpan di penyimpanan browser HP ini (offline)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 2: MAIN APPLICATION                                  -->
+  <!-- ========================================================= -->
+  <div id="main-app" class="hidden relative z-10 flex-1 flex flex-col max-w-5xl w-full mx-auto bg-white/75 backdrop-blur-md shadow-2xl min-h-screen border-x border-white/60">
+
+    <!-- TOP STICKY HEADER -->
+    <header class="sticky top-0 z-40 glass-header text-white px-4 py-3 shadow-md">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="bg-white px-2 py-1 rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+            <svg viewBox="0 0 320 76" class="w-9 h-6" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Logo Pertamina">
+              <g transform="translate(4 7)">
+                <path d="M43 2 L79 2 L93 19 L61 19 Z" fill="#E31E24"/>
+                <path d="M24 23 L58 23 L39 52 L5 52 Z" fill="#0066B3"/>
+                <path d="M63 23 L96 23 L79 49 L47 49 Z" fill="#78BE20"/>
+              </g>
+              <text x="112" y="49" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="35" letter-spacing="-1.2" fill="#111820">PERTAMINA</text>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-sm tracking-tight truncate">SISTEM SPBU NGABENREJO</span>
+              <span id="header-role-badge" class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-500 text-slate-950">OWNER</span>
+            </div>
+            <p id="header-user-info" class="text-[11px] text-slate-300 truncate">Operator • Shift 1</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="text-right hidden sm:block">
+            <div id="header-clock" class="text-xs font-mono font-bold text-emerald-400">00:00:00 WIB</div>
+            <div id="header-date" class="text-[10px] text-slate-400">Sabtu, 05 Des 2026</div>
+          </div>
+          <span id="header-sync-badge" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-amber-300 flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> LOKAL
+          </span>
+          <button onclick="handleLogout()" title="Keluar Akun"
+            class="p-2 rounded-xl bg-slate-800 hover:bg-red-600/80 text-slate-200 hover:text-white transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Date/Shift Strip -->
+      <div class="mt-2 pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-300">
+        <span id="mobile-date-label">Hari ini</span>
+        <span id="mobile-shift-label" class="font-bold text-emerald-400">Shift 1 (07:00 - 14:00)</span>
+        <span id="mobile-clock-label" class="font-mono font-bold text-white sm:hidden">00:00:00</span>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 p-4 pb-24">
+
+      <!-- ======================================================= -->
+      <!-- TAB 1: SCAN FOTO & VERIFIKASI KENDARAAN                 -->
+      <!-- ======================================================= -->
+      <section id="tab-scan" class="space-y-4">
+
+        <!-- Read-only notice for USER role -->
+        <div id="user-readonly-banner" class="hidden p-3.5 rounded-2xl bg-amber-50/95 border border-amber-300 text-xs text-amber-900 font-semibold">
+          Mode Akun <strong>USER (Auditor)</strong>: Anda hanya memiliki akses melihat laporan dan rekap tanpa melakukan input pemindaian.
+        </div>
+
+        <!-- Quick Daily Counters -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="glass-card p-3 rounded-2xl border border-white shadow-sm">
+            <p class="text-[10px] font-bold text-slate-600 uppercase">Lolos Hari Ini</p>
+            <p id="stat-today-ok" class="text-xl font-black text-emerald-600 mt-0.5">0</p>
+          </div>
+          <div class="glass-card p-3 rounded-2xl border border-white shadow-sm">
+            <p class="text-[10px] font-bold text-slate-600 uppercase">Ditolak / 2x</p>
+            <p id="stat-today-blocked" class="text-xl font-black text-red-600 mt-0.5">0</p>
+          </div>
+          <div class="glass-card p-3 rounded-2xl border border-white shadow-sm">
+            <p class="text-[10px] font-bold text-slate-600 uppercase">Tanpa Plat (AI)</p>
+            <p id="stat-today-noplate" class="text-xl font-black text-blue-600 mt-0.5">0</p>
+          </div>
+        </div>
+
+        <!-- TWO SEPARATED PANELS: 1. PLAT NOMOR vs 2. FOTO KENDARAAN AI -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+          <!-- PANEL 1: VERIFIKASI PLAT NOMOR MOTOR -->
+          <div class="glass-card rounded-3xl p-4 sm:p-5 border-2 border-blue-300/80 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5" aria-hidden="true">
+                      <circle cx="5.5" cy="17.5" r="3.5"/>
+                      <circle cx="18.5" cy="17.5" r="3.5"/>
+                      <path d="M15 6h3l2 5.5"/>
+                      <path d="M5.5 17.5L9 11h5l2.5 6.5"/>
+                      <path d="M10 11l-1.5-3H6"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <h2 class="text-sm font-extrabold text-slate-900">Verifikasi Plat Nomor Motor</h2>
+                    <p class="text-[11px] text-slate-600">Input plat resmi dengan stempel waktu & shift</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-bold border border-blue-200">ANTI-GANDA</span>
+              </div>
+
+              <!-- Big Indonesian License Plate Box -->
+              <div class="bg-slate-950 rounded-2xl p-3 border-2 border-slate-700 shadow-inner">
+                <div class="flex items-center justify-between text-[10px] text-slate-300 font-bold mb-1.5 px-1">
+                  <span class="inline-flex items-center gap-1.5 text-blue-300">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5">
+                      <circle cx="5.5" cy="17.5" r="3.5"/>
+                      <circle cx="18.5" cy="17.5" r="3.5"/>
+                      <path d="M15 6h3l2 5.5"/>
+                      <path d="M5.5 17.5L9 11h5l2.5 6.5"/>
+                    </svg>
+                    NOMOR POLISI MOTOR
+                  </span>
+                  <span id="plate-box-shift" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-extrabold">Shift 1</span>
+                </div>
+
+                <input id="plate-number-input" type="text" maxlength="12" placeholder="K 4821 TR"
+                  oninput="this.value = this.value.toUpperCase()"
+                  class="plate-input w-full bg-slate-900 text-white text-center text-2xl sm:text-3xl font-black py-3 px-2 rounded-xl border border-slate-700 focus:outline-none focus:border-blue-400" />
+
+                <div class="mt-2 pt-2 border-t border-slate-800/90 flex items-center justify-between text-[10px] text-slate-400 px-1">
+                  <span id="plate-box-date" class="font-semibold text-slate-300">Sabtu, 05 Des 2026</span>
+                  <span id="plate-box-time" class="font-mono font-bold text-amber-300">00:00:00 WIB</span>
+                </div>
+              </div>
+
+              <!-- Quick Region Prefixes -->
+              <div class="mt-2.5">
+                <p class="text-[10px] font-bold text-slate-600 mb-1.5">Kode Wilayah Cepat:</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="appendPlatePrefix('K ')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-xs font-extrabold text-blue-700 border border-blue-200">K</button>
+                  <button type="button" onclick="appendPlatePrefix('H ')" class="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-blue-100 text-xs font-extrabold text-slate-700 border border-slate-200">H</button>
+                  <button type="button" onclick="appendPlatePrefix('B ')" class="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-blue-100 text-xs font-extrabold text-slate-700 border border-slate-200">B</button>
+                  <button type="button" onclick="appendPlatePrefix('D ')" class="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-blue-100 text-xs font-extrabold text-slate-700 border border-slate-200">D</button>
+                  <button type="button" onclick="appendPlatePrefix('L ')" class="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-blue-100 text-xs font-extrabold text-slate-700 border border-slate-200">L</button>
+                  <button type="button" onclick="appendPlatePrefix('N ')" class="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-blue-100 text-xs font-extrabold text-slate-700 border border-slate-200">N</button>
+                  <button type="button" onclick="appendPlatePrefix('AB ')" class="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-blue-100 text-xs font-extrabold text-slate-700 border border-slate-200">AB</button>
+                  <button type="button" onclick="appendPlatePrefix('AD ')" class="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-blue-100 text-xs font-extrabold text-slate-700 border border-slate-200">AD</button>
+                  <button type="button" onclick="clearPlateInput()" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-xs font-bold text-red-600 border border-red-200">Hapus</button>
+                </div>
+              </div>
+
+              <!-- Optional Plate Photo -->
+              <div class="mt-3 pt-3 border-t border-slate-200/70 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-600">Bukti foto plat (opsional):</span>
+                <div class="flex items-center gap-2">
+                  <img id="plate-photo-thumb" class="hidden w-12 h-8 object-cover rounded border border-slate-300" alt="Foto Plat" />
+                  <button type="button" onclick="triggerPlatePhoto()"
+                    class="px-3 py-1.5 rounded-lg bg-white/90 hover:bg-slate-100 text-slate-700 text-[11px] font-bold flex items-center gap-1 border border-slate-300">
+                    <i data-lucide="camera" class="w-3.5 h-3.5"></i> Foto Plat
+                  </button>
+                  <input id="input-plate-photo" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePlatePhotoSelected(event)" />
+                </div>
+              </div>
+            </div>
+
+            <button type="button" onclick="verifyByLicensePlate()"
+              class="mt-4 w-full py-3.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm tracking-wide shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition">
+              <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              VERIFIKASI PLAT NOMOR
+            </button>
+          </div>
+
+          <!-- PANEL 2: VERIFIKASI FOTO AI OTOMATIS -->
+          <div class="glass-card rounded-3xl p-4 sm:p-5 border-2 border-emerald-300/80 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white font-extrabold text-xs flex items-center justify-center">2</span>
+                  <div>
+                    <h2 class="text-sm font-extrabold text-slate-900">Verifikasi Foto AI Otomatis</h2>
+                    <p class="text-[11px] text-slate-600">Foto atau upload langsung diproses otomatis</p>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200">AUTO-AI</span>
+              </div>
+
+              <!-- Viewfinder / Live Camera / Captured Preview -->
+              <div class="relative w-full aspect-[4/3] bg-slate-900 rounded-2xl overflow-hidden border-2 border-slate-800 flex items-center justify-center">
+                <div id="camera-idle-placeholder" class="text-center p-4">
+                  <div class="w-12 h-12 rounded-2xl bg-slate-800 text-emerald-400 flex items-center justify-center mx-auto mb-2">
+                    <i data-lucide="scan-line" class="w-6 h-6"></i>
+                  </div>
+                  <p class="text-xs font-bold text-white">Deteksi Foto Otomatis Siap</p>
+                  <p class="text-[11px] text-slate-400 mt-1">Pilih Foto Langsung atau Upload Foto — sistem langsung memeriksa otomatis</p>
+                </div>
+
+                <video id="live-camera-video" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
+                <img id="vehicle-photo-preview" class="hidden w-full h-full object-cover" alt="Preview Kendaraan" />
+
+                <!-- Live Stream Controls Overlay -->
+                <div id="live-camera-controls" class="hidden absolute bottom-3 inset-x-3 flex items-center justify-between gap-2">
+                  <button type="button" onclick="switchCameraFacing()"
+                    class="p-2.5 rounded-xl bg-slate-900/80 text-white border border-white/20 backdrop-blur text-xs font-bold flex items-center gap-1">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i> Putar
+                  </button>
+                  <button type="button" onclick="captureLivePhotoAndAnalyze()"
+                    class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5">
+                    <i data-lucide="aperture" class="w-4 h-4"></i> JEPRET & DETEKSI OTOMATIS
+                  </button>
+                  <button type="button" onclick="stopLiveCamera()"
+                    class="p-2.5 rounded-xl bg-red-600/90 text-white text-xs font-bold">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                  </button>
+                </div>
+
+                <div id="photo-ai-badge" class="hidden absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-slate-950/80 text-emerald-300 text-[10px] font-bold backdrop-blur border border-emerald-500/30">
+                  Sidik Jari Visual AI Aktif
+                </div>
+              </div>
+
+              <!-- ONLY 2 BUTTONS: FOTO LANGSUNG & UPLOAD FOTO -->
+              <div class="grid grid-cols-2 gap-2.5 mt-3">
+                <button type="button" onclick="startDirectLiveCamera()"
+                  class="py-3.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-md transition">
+                  <i data-lucide="camera" class="w-4 h-4"></i> FOTO LANGSUNG
+                </button>
+                <button type="button" onclick="triggerGalleryUpload()"
+                  class="py-3.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 active:scale-[0.99] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-md transition">
+                  <i data-lucide="image-plus" class="w-4 h-4"></i> UPLOAD FOTO
+                </button>
+              </div>
+
+              <input id="input-fallback-camera" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleVehicleImageFile(event, 'Kamera HP')" />
+              <input id="input-gallery-upload" type="file" accept="image/*" class="hidden" onchange="handleVehicleImageFile(event, 'Upload Galeri')" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent 3 Activity Mini Feed -->
+        <div class="glass-card rounded-3xl p-4 border border-white shadow-sm">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">Aktivitas Terakhir Hari Ini</h3>
+            <button type="button" onclick="switchTab('rekap')" class="text-xs font-bold text-emerald-700 hover:underline">Lihat Semua →</button>
+          </div>
+          <div id="recent-mini-list" class="space-y-2 text-xs text-slate-600">
+            Belum ada kendaraan tercatat hari ini.
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- TAB 2: REKAP SHIFT & RIWAYAT TRANSAKSI (PAGINATION)     -->
+      <!-- ======================================================= -->
+      <section id="tab-rekap" class="hidden space-y-4">
+        <div class="glass-card rounded-3xl p-4 border border-white shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Rekap Data Transaksi</h2>
+              <p class="text-xs text-slate-600">Lengkap Tanggal, Hari, Shift & Waktu hingga detik</p>
+            </div>
+            <button type="button" onclick="exportTransactionsCsv()"
+              class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
+              <i data-lucide="download" class="w-4 h-4"></i> Unduh Excel (.CSV)
+            </button>
+          </div>
+
+          <!-- Search & Filters -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="rekap-search" type="text" placeholder="Cari plat nomor / operator..." oninput="resetRekapPageAndRender()"
+              class="px-3 py-2 rounded-xl border border-slate-300 bg-white/95 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <select id="rekap-shift-filter" onchange="resetRekapPageAndRender()"
+              class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white/95 font-semibold">
+              <option value="ALL">Semua Shift</option>
+              <option value="Shift 1">Shift 1 (07:00 - 14:00)</option>
+              <option value="Shift 2">Shift 2 (14:00 - 21:00)</option>
+              <option value="Shift 3">Shift 3 (21:00 - 07:00)</option>
+            </select>
+            <select id="rekap-status-filter" onchange="resetRekapPageAndRender()"
+              class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white/95 font-semibold">
+              <option value="ALL">Semua Status</option>
+              <option value="APPROVED">Terverifikasi (Lolos)</option>
+              <option value="BLOCKED">Ditolak (Pelangsir)</option>
+            </select>
+            <select id="rekap-view-filter" onchange="resetRekapPageAndRender()"
+              class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white/95 font-semibold">
+              <option value="ACTIVE">Transaksi Aktif</option>
+              <option value="HIDDEN">Arsip Transaksi (Disembunyikan)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Owner transaction maintenance -->
+        <div id="rekap-bulk-tools" class="glass-card rounded-2xl p-3 border border-amber-200 bg-amber-50/90 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs font-extrabold text-slate-800">Pengelolaan Data Rekap (Owner)</p>
+            <span id="rekap-selected-count" class="text-[11px] font-bold text-slate-600">0 dipilih</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="selectVisibleRekapTransactions()" class="px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-[11px] font-bold">Pilih semua di halaman</button>
+            <button type="button" onclick="clearRekapTransactionSelection()" class="px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-[11px] font-bold">Batalkan pilihan</button>
+            <button type="button" onclick="permanentlyDeleteSelectedTransactions()" class="px-3 py-2 rounded-lg bg-red-700 text-white text-[11px] font-extrabold">Hapus permanen dipilih</button>
+          </div>
+          <p class="text-[10px] text-slate-600">Penghapusan permanen menghapus data dan foto dari penyimpanan lokal serta salinan pada arsip harian. Tindakan tidak dapat dibatalkan. Unduh cadangan terlebih dahulu bila masih diperlukan.</p>
+        </div>
+
+        <!-- Transaction Cards Grid -->
+        <div id="rekap-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+
+        <!-- Pagination Controls -->
+        <div id="rekap-pagination" class="flex items-center justify-between glass-card px-4 py-3 rounded-2xl border border-white text-xs">
+          <span id="rekap-page-info" class="font-semibold text-slate-700">Halaman 1</span>
+          <div class="flex gap-2">
+            <button type="button" onclick="changeRekapPage(-1)" id="btn-prev-page"
+              class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 font-bold text-slate-700 disabled:opacity-40">← Sebelumnya</button>
+            <button type="button" onclick="changeRekapPage(1)" id="btn-next-page"
+              class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 font-bold text-slate-700 disabled:opacity-40">Berikutnya →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- TAB 3: OWNER ONLINE (DASHBOARD PENJUALAN & ANALITIK)    -->
+      <!-- ======================================================= -->
+      <section id="tab-owner" class="hidden space-y-4">
+        <div class="bg-slate-900/95 text-white rounded-3xl p-5 shadow-md">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold border border-emerald-500/30">
+                REAL-TIME OWNER DASHBOARD
+              </span>
+              <h2 class="text-lg font-extrabold mt-1.5">Ringkasan Penjualan & Pengawasan</h2>
+              <p class="text-xs text-slate-400">Terpantau otomatis dari HP, tablet, laptop & komputer</p>
+            </div>
+            <button type="button" onclick="syncAllWithSupabase(true)"
+              class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700" title="Refresh Data Online">
+              <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+            <div class="bg-slate-800/80 p-3.5 rounded-2xl border border-slate-700">
+              <p class="text-[10px] text-slate-400 font-bold uppercase">Motor Lolos</p>
+              <p id="owner-kpi-approved" class="text-2xl font-black text-emerald-400 mt-1">0</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">Hari ini</p>
+            </div>
+            <div class="bg-slate-800/80 p-3.5 rounded-2xl border border-slate-700">
+              <p class="text-[10px] text-slate-400 font-bold uppercase">Est. Volume BBM</p>
+              <p id="owner-kpi-liters" class="text-2xl font-black text-white mt-1">0 L</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">Asumsi 3.5 L/motor</p>
+            </div>
+            <div class="bg-slate-800/80 p-3.5 rounded-2xl border border-slate-700">
+              <p class="text-[10px] text-slate-400 font-bold uppercase">Pelangsir Dicegah</p>
+              <p id="owner-kpi-blocked" class="text-2xl font-black text-red-400 mt-1">0</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">Plat ganda & AI Foto</p>
+            </div>
+            <div class="bg-slate-800/80 p-3.5 rounded-2xl border border-slate-700">
+              <p class="text-[10px] text-slate-400 font-bold uppercase">Arsip Tersimpan</p>
+              <p id="owner-kpi-archives" class="text-2xl font-black text-blue-400 mt-1">0</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">Rekap harian 00:00</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Shift Distribution -->
+        <div class="glass-card rounded-3xl p-4 border border-white shadow-sm">
+          <h3 class="text-xs font-extrabold text-slate-800 uppercase mb-3">Distribusi Kendaraan per Shift Hari Ini</h3>
+          <div id="owner-shift-bars" class="space-y-3"></div>
+        </div>
+
+        <!-- Daily Archives List -->
+        <div class="glass-card rounded-3xl p-4 border border-white shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-extrabold text-slate-800 uppercase">Arsip Otomatis Pukul 00:00 WIB</h3>
+            <span class="text-[11px] text-slate-600 font-semibold">Permanen & Anti-Hapus</span>
+          </div>
+          <div id="owner-archives-list" class="space-y-2 text-xs text-slate-600">
+            Belum ada arsip harian tersimpan.
+          </div>
+        </div>
+
+        <!-- Immutable Audit Log -->
+        <div class="glass-card rounded-3xl p-4 border border-white shadow-sm">
+          <h3 class="text-xs font-extrabold text-slate-800 uppercase mb-2.5">Audit Log Keamanan & Aktivitas</h3>
+          <div id="owner-audit-list" class="space-y-2 max-h-64 overflow-y-auto text-xs"></div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- TAB 4: PENGATURAN PERANGKAT (KAMERA, ALARM, AKUN)       -->
+      <!-- ======================================================= -->
+      <section id="tab-system" class="hidden space-y-4">
+
+        <!-- PENGATURAN KAMERA & ALARM PERANGKAT -->
+        <div class="glass-card rounded-3xl p-4 sm:p-5 border border-white shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-extrabold border border-emerald-200">PERANGKAT & SENSOR</span>
+              <h2 class="text-base font-extrabold text-slate-900 mt-1">Pengaturan Kamera & Alarm Perangkat</h2>
+            </div>
+            <i data-lucide="smartphone" class="w-5 h-5 text-emerald-600"></i>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div class="p-3 rounded-2xl bg-white/90 border border-slate-200">
+              <label for="device-camera-select" class="block text-[11px] font-extrabold text-slate-700 mb-1.5">Kamera Default Pemindaian</label>
+              <select id="device-camera-select" onchange="saveDeviceCameraPreference(this.value)"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800">
+                <option value="environment">Kamera Belakang (Utama / Kendaraan)</option>
+                <option value="user">Kamera Depan (Selfie / Pos Operator)</option>
+              </select>
+              <p class="text-[10px] text-slate-500 mt-1.5">Digunakan otomatis saat menekan tombol Foto Langsung.</p>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-white/90 border border-slate-200 flex flex-col justify-between">
+              <div>
+                <p class="text-[11px] font-extrabold text-slate-700">Uji Alarm Peringatan & Getar</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">Pastikan volume speaker aktif untuk peringatan pelangsir.</p>
+              </div>
+              <button type="button" onclick="testDeviceAlarmAndCamera()"
+                class="mt-2.5 w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                <i data-lucide="volume-2" class="w-4 h-4 text-amber-400"></i> Uji Suara Alarm & Getar
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" onclick="clearOldPhotoCache()"
+              class="flex-1 py-2.5 px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-extrabold flex items-center justify-center gap-1.5">
+              <i data-lucide="trash-2" class="w-4 h-4"></i> Bersihkan Cache Foto Lama
+            </button>
+            <button type="button" onclick="resetDevicePreferences()"
+              class="py-2.5 px-3.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold">
+              Reset Setelan Perangkat
+            </button>
+          </div>
+        </div>
+
+        <!-- AUTO-BACKUP & RESET 00:00 WIB -->
+        <div class="glass-card rounded-3xl p-4 sm:p-5 border border-white shadow-sm">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-extrabold border border-indigo-200">JADWAL OTOMATIS 24 JAM</span>
+              <h2 class="text-base font-extrabold text-slate-900 mt-1">Reset Penjualan Aplikasi Pukul 00:00 WIB</h2>
+            </div>
+            <div class="text-right">
+              <p class="text-[10px] text-slate-500 font-bold">HITUNG MUNDUR</p>
+              <p id="midnight-countdown" class="text-sm font-mono font-black text-indigo-600">00:00:00</p>
+            </div>
+          </div>
+          <p class="text-xs text-slate-700 mt-2 leading-relaxed">
+            Setiap pukul <strong>00:00:00 WIB</strong>, sistem mengarsipkan rekap harian dengan checksum SHA-256 dan mereset penghitung penjualan harian di tampilan aplikasi menjadi <strong>0</strong> tanpa menghapus riwayat transaksi yang sudah tersimpan.
+          </p>
+          <button type="button" id="btn-manual-reset" onclick="executeMidnightAutoReset(true)"
+            class="mt-3 w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold tracking-wide shadow-md transition">
+            SIMULASIKAN RESET HARIAN 00:00 WIB SEKARANG
+          </button>
+        </div>
+
+        <!-- CADANGAN DATA TERPISAH DARI RESET TAMPILAN -->
+        <div class="glass-card rounded-3xl p-4 sm:p-5 border border-emerald-200 shadow-sm space-y-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Perlindungan Data Transaksi</h3>
+            <p class="text-xs text-slate-600 mt-1">Data transaksi, arsip harian, dan audit log dicadangkan otomatis ke IndexedDB (penyimpanan terpisah dari localStorage). Reset penghitung harian tidak menghapus riwayat transaksi.</p>
+          </div>
+          <div id="backup-status" class="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-[11px] font-bold text-emerald-800">Cadangan otomatis akan dibuat saat data berubah.</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button type="button" onclick="downloadLocalBackup()" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold">Unduh Cadangan Data (JSON)</button>
+            <button type="button" onclick="restoreDurableBackup(true)" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Pulihkan Cadangan Otomatis</button>
+            <button type="button" onclick="document.getElementById('backup-import-file').click()" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold sm:col-span-2">Impor File Cadangan JSON</button>
+            <input id="backup-import-file" type="file" accept="application/json,.json" class="hidden" onchange="importLocalBackup(event)" />
+          </div>
+          <p class="text-[10px] text-slate-500">Penting: cadangan otomatis melindungi dari reset data di dalam aplikasi. Jika data situs/browser dihapus dari pengaturan Android atau aplikasi dihapus, gunakan file JSON yang sudah diunduh untuk menyimpan salinan di tempat aman.</p>
+        </div>
+
+        <!-- STATUS KESEHATAN PERANGKAT & PENYIMPANAN -->
+        <div class="glass-card rounded-3xl p-4 sm:p-5 border border-white shadow-sm">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">Status Kesehatan Perangkat & Penyimpanan</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div class="p-3 rounded-2xl bg-white/80 border border-slate-200">
+              <p class="text-[10px] font-bold text-slate-500">STATUS JARINGAN</p>
+              <p id="mon-net-status" class="font-extrabold text-emerald-600 mt-0.5">ONLINE</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-white/80 border border-slate-200">
+              <p class="text-[10px] font-bold text-slate-500">IZIN KAMERA</p>
+              <p id="mon-camera-status" class="font-extrabold text-slate-800 mt-0.5">SIAP</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-white/80 border border-slate-200">
+              <p class="text-[10px] font-bold text-slate-500">SINKRONISASI</p>
+              <p id="mon-api-queue" class="font-extrabold text-blue-600 mt-0.5">0 antre</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-white/80 border border-slate-200">
+              <p class="text-[10px] font-bold text-slate-500">MEMORI LOKAL</p>
+              <p id="mon-storage-usage" class="font-extrabold text-slate-800 mt-0.5">0 KB</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ADMIN ONLY: MANAJEMEN AKUN PERANGKAT -->
+        <div id="admin-account-manager" class="hidden glass-card rounded-3xl p-4 sm:p-5 border border-white shadow-sm space-y-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Manajemen Akun & Hak Akses Perangkat (Khusus Owner/Admin)</h3>
+            <p class="text-[11px] text-slate-600">Tambah atau kelola akun operator dan auditor pada perangkat ini</p>
+          </div>
+          <form onsubmit="handleAddLocalAccount(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1">
+            <input id="new-acc-name" type="text" required placeholder="Nama Lengkap"
+              class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+            <input id="new-acc-email" type="text" required placeholder="Email / ID Login"
+              class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+            <input id="new-acc-pass" type="text" required placeholder="Password"
+              class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+            <div class="flex gap-1.5">
+              <select id="new-acc-role" class="flex-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+                <option value="OPERATOR">OPERATOR</option>
+                <option value="USER">USER (Auditor)</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+              <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
+                + Tambah
+              </button>
+            </div>
+          </form>
+          <div id="admin-accounts-list" class="space-y-2 pt-1"></div>
+        </div>
+
+      </section>
+    </main>
+
+    <!-- BOTTOM NAVIGATION BAR (ANDROID APP STYLE) -->
+    <nav class="fixed bottom-0 inset-x-0 z-40 glass-nav border-t border-slate-200/80 shadow-lg">
+      <div class="max-w-5xl mx-auto grid grid-cols-4">
+        <button type="button" onclick="switchTab('scan')" id="nav-scan" class="py-2.5 flex flex-col items-center justify-center gap-1 tab-active">
+          <i data-lucide="camera" class="w-5 h-5"></i>
+          <span class="text-[10px] font-extrabold">Scan Foto</span>
+        </button>
+        <button type="button" onclick="switchTab('rekap')" id="nav-rekap" class="py-2.5 flex flex-col items-center justify-center gap-1 tab-inactive">
+          <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+          <span class="text-[10px] font-bold">Rekap Shift</span>
+        </button>
+        <button type="button" onclick="switchTab('owner')" id="nav-owner" class="py-2.5 flex flex-col items-center justify-center gap-1 tab-inactive">
+          <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+          <span class="text-[10px] font-bold">Owner Online</span>
+        </button>
+        <button type="button" onclick="switchTab('system')" id="nav-system" class="py-2.5 flex flex-col items-center justify-center gap-1 tab-inactive">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+          <span class="text-[10px] font-bold">Pengaturan Perangkat</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: FULL-SCREEN RED ALERT (PLAT GANDA / AI BALIK 2X) -->
+  <!-- ========================================================= -->
+  <div id="alert-modal" class="hidden fixed inset-0 z-50 bg-red-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl overflow-hidden shadow-2xl border-4 border-red-600 animate-pulse-fast">
+      <div class="bg-red-600 text-white p-4 text-center">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-white/20 mb-2">
+          <i data-lucide="alert-triangle" class="w-7 h-7"></i>
+        </div>
+        <h2 id="alert-modal-title" class="text-lg font-black uppercase tracking-wide">PERINGATAN PELANGSIR TERDETEKSI!</h2>
+        <p id="alert-modal-subtitle" class="text-xs text-red-100 mt-0.5">Kendaraan sudah melakukan pengisian hari ini</p>
+      </div>
+
+      <div class="p-4 space-y-3">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-slate-100 rounded-2xl p-2 border border-slate-300 text-center">
+            <span class="inline-block px-2 py-0.5 rounded bg-slate-800 text-white text-[9px] font-extrabold mb-1">TRANSAKSI PERTAMA</span>
+            <img id="alert-prev-img" class="w-full h-28 object-cover rounded-xl bg-slate-200" alt="Foto Lama" />
+            <p id="alert-prev-meta" class="text-[10px] font-bold text-slate-700 mt-1.5">-</p>
+          </div>
+          <div class="bg-red-50 rounded-2xl p-2 border border-red-300 text-center">
+            <span class="inline-block px-2 py-0.5 rounded bg-red-600 text-white text-[9px] font-extrabold mb-1">SAAT INI (KE-2)</span>
+            <img id="alert-curr-img" class="w-full h-28 object-cover rounded-xl bg-slate-200" alt="Foto Baru" />
+            <p id="alert-curr-meta" class="text-[10px] font-bold text-red-700 mt-1.5">-</p>
+          </div>
+        </div>
+
+        <div id="alert-similarity-box" class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-center text-xs font-extrabold text-amber-900">
+          Tingkat Kecocokan: 100%
+        </div>
+
+        <button type="button" onclick="confirmRejectSuspect()"
+          class="w-full py-3.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs tracking-wider shadow-lg">
+          TOLAK KENDARAAN & CATAT PELANGGARAN
+        </button>
+
+        <div class="pt-2 border-t border-slate-200">
+          <button type="button" onclick="toggleOverrideForm()" class="w-full text-[11px] font-bold text-slate-500 hover:text-slate-800">
+            Force Override Pengawas (PIN Khusus) ▾
+          </button>
+          <form id="override-form" onsubmit="confirmForceOverride(event)" class="hidden mt-2 space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <input id="override-pin" type="password" placeholder="PIN Pengawas (Default: 1234)" required
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+            <input id="override-reason" type="text" placeholder="Alasan wajib (mis: salah baca kamera)" required
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+            <button type="submit" class="w-full py-2 rounded-lg bg-slate-900 text-white text-xs font-bold">
+              Izinkan & Simpan ke Audit Log
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: DETAIL TRANSAKSI & PRATINJAU FOTO                -->
+  <!-- ========================================================= -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeDetailModal()">
+    <div class="w-full max-w-md bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200">
+      <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold">Detail Bukti Transaksi</h3>
+        <button type="button" onclick="closeDetailModal()" class="p-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="detail-modal-body" class="p-4 space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEYS = {
+      ACCOUNTS: 'spbu_guard_accounts_v4',
+      SESSION: 'spbu_guard_session_v4',
+      TRANSACTIONS: 'spbu_guard_tx_v4',
+      HIDDEN_TRANSACTIONS: 'spbu_guard_hidden_tx_v1',
+      ARCHIVES: 'spbu_guard_archives_v4',
+      AUDIT: 'spbu_guard_audit_v4',
+      SB_CONFIG: 'spbu_guard_sb_cfg_v4',
+      LAST_RESET_DATE: 'spbu_guard_last_reset_v4',
+      DEVICE_PREFS: 'spbu_guard_device_prefs_v4'
+    };
+
+    const SUPABASE_PUBLIC_CONFIG = {
+      url: 'https://prqgwfnfnurpuhhhgixq.supabase.co',
+      publishableKey: 'sb_publishable_gEix5iJMw9QTG3oovY3YpA_iLfamhWw'
+    };
+
+    const DEFAULT_LOCAL_ACCOUNTS = [
+      { id: 'LOC-ADMIN-1', name: 'Owner SPBU Ngabenrejo', email: 'spbungabenrejo98@gmail.com', pass: 'Spbungaben4458115', role: 'ADMIN' }
+    ];
+
+    const SUPERVISOR_PIN = '1234';
+    const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const BULAN_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+    let appState = {
+      accounts: [],
+      session: null,
+      transactions: [],
+      hiddenTransactions: [],
+      selectedTransactionIds: [],
+      archives: [],
+      auditLogs: [],
+      sbConfig: { url: '', publishableKey: '' },
+      supabaseClient: null,
+      realtimeChannel: null,
+      dbConnected: false,
+      dbLatencyMs: null,
+      apiCallsCount: 0,
+      rekapPage: 1,
+      rekapPerPage: 10,
+      currentTab: 'scan',
+      liveStream: null,
+      facingMode: 'environment',
+      capturedVehicleDataUrl: null,
+      capturedVehicleFingerprint: null,
+      capturedPlatePhotoDataUrl: null,
+      pendingSuspect: null,
+      loginAttempts: 0,
+      loginLockedUntil: 0,
+      lastResetToken: ''
+    };
+
+    function buildSpbuBackgroundSvg() {
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1e3a8a"/>
+            <stop offset="48%" stop-color="#3b82f6"/>
+            <stop offset="78%" stop-color="#fb923c"/>
+            <stop offset="100%" stop-color="#fde68a"/>
+          </linearGradient>
+          <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#334155"/>
+            <stop offset="100%" stop-color="#0f172a"/>
+          </linearGradient>
+        </defs>
+        <rect width="1600" height="620" fill="url(#sky)"/>
+        <rect y="620" width="1600" height="280" fill="url(#ground)"/>
+        <polygon points="180,260 1120,160 1180,275 180,335" fill="#dc2626"/>
+        <polygon points="180,335 1180,275 1170,305 180,355" fill="#f8fafc"/>
+        <text x="640" y="272" fill="#ffffff" font-family="Arial,sans-serif" font-weight="900" font-size="44" letter-spacing="4">PERTAMINA</text>
+        <rect x="330" y="340" width="28" height="295" fill="#cbd5e1"/>
+        <rect x="590" y="320" width="28" height="315" fill="#cbd5e1"/>
+        <rect x="850" y="300" width="28" height="335" fill="#cbd5e1"/>
+        <rect x="1080" y="285" width="28" height="350" fill="#cbd5e1"/>
+        <rect x="305" y="455" width="78" height="175" rx="8" fill="#dc2626"/>
+        <rect x="565" y="455" width="78" height="175" rx="8" fill="#dc2626"/>
+        <rect x="825" y="455" width="78" height="175" rx="8" fill="#dc2626"/>
+        <rect x="1310" y="110" width="185" height="530" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="4"/>
+        <rect x="1324" y="250" width="157" height="260" rx="8" fill="#dc2626"/>
+        <text x="1402" y="290" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-weight="900" font-size="22">SPBU</text>
+        <text x="1402" y="320" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-weight="800" font-size="20">44.581.15</text>
+        <rect x="1324" y="525" width="157" height="52" rx="6" fill="#1d4ed8"/>
+        <path d="M180,685 Q750,645 1450,705" stroke="#facc15" stroke-width="6" fill="none"/>
+      </svg>`;
+    }
+
+    function initSpbuBackgroundLayer() {
+      const bgEl = document.getElementById('spbu-bg-layer');
+      if (!bgEl) return;
+      const svgEncoded = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(buildSpbuBackgroundSvg());
+      bgEl.style.backgroundImage = `url("${svgEncoded}")`;
+    }
+
+    function safeReadStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeWriteStorage(key, value) {
+      let localSaved = false;
+      try { localStorage.setItem(key, JSON.stringify(value)); localSaved = true; }
+      catch (e) {
+        if (key === STORAGE_KEYS.TRANSACTIONS && Array.isArray(value)) {
+          const trimmed = value.map((item, idx) => idx > 15 ? { ...item, vehiclePhoto: null, platePhoto: null } : item);
+          try { localStorage.setItem(key, JSON.stringify(trimmed)); localSaved = true; } catch (_) {}
+        }
+      }
+      // Cadangkan dari memori aplikasi meskipun localStorage penuh atau gagal.
+      if ([STORAGE_KEYS.TRANSACTIONS, STORAGE_KEYS.ARCHIVES, STORAGE_KEYS.AUDIT].includes(key)) scheduleDurableBackup();
+      return localSaved;
+    }
+
+    const DURABLE_BACKUP_DB = 'spbu_ngabenrejo_protected_backup_v1';
+    const DURABLE_BACKUP_STORE = 'snapshots';
+    let durableBackupTimer = null;
+
+    function openDurableBackupDb() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('IndexedDB tidak tersedia'));
+        const request = indexedDB.open(DURABLE_BACKUP_DB, 1);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains(DURABLE_BACKUP_STORE)) {
+            db.createObjectStore(DURABLE_BACKUP_STORE, { keyPath: 'id' });
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('Gagal membuka penyimpanan cadangan'));
+      });
+    }
+
+    async function writeDurableBackup() {
+      const snapshot = {
+        id: 'latest',
+        savedAt: new Date().toISOString(),
+        // Gunakan state aktif agar backup tetap berjalan saat localStorage penuh/gagal.
+        transactions: Array.isArray(appState.transactions) ? appState.transactions : [],
+        hiddenTransactions: Array.isArray(appState.hiddenTransactions) ? appState.hiddenTransactions : [],
+        archives: Array.isArray(appState.archives) ? appState.archives : [],
+        auditLogs: Array.isArray(appState.auditLogs) ? appState.auditLogs : []
+      };
+      const db = await openDurableBackupDb();
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(DURABLE_BACKUP_STORE, 'readwrite');
+          tx.objectStore(DURABLE_BACKUP_STORE).put(snapshot);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error || new Error('Gagal menyimpan cadangan'));
+          tx.onabort = () => reject(tx.error || new Error('Penyimpanan cadangan dibatalkan'));
+        });
+      } finally { db.close(); }
+      const status = document.getElementById('backup-status');
+      if (status) status.textContent = `Cadangan otomatis tersimpan • ${new Date(snapshot.savedAt).toLocaleString('id-ID')}`;
+      return snapshot;
+    }
+
+    function scheduleDurableBackup() {
+      if (durableBackupTimer) clearTimeout(durableBackupTimer);
+      durableBackupTimer = setTimeout(() => {
+        writeDurableBackup().catch(() => {
+          const status = document.getElementById('backup-status');
+          if (status) status.textContent = 'Cadangan otomatis belum tersedia. Unduh file JSON secara berkala.';
+        });
+      }, 250);
+    }
+
+    async function readDurableBackup() {
+      const db = await openDurableBackupDb();
+      try {
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(DURABLE_BACKUP_STORE, 'readonly');
+          const request = tx.objectStore(DURABLE_BACKUP_STORE).get('latest');
+          request.onsuccess = () => resolve(request.result || null);
+          request.onerror = () => reject(request.error || new Error('Gagal membaca cadangan'));
+        });
+      } finally { db.close(); }
+    }
+
+    async function restoreDurableBackup(showMessage = false) {
+      try {
+        const backup = await readDurableBackup();
+        if (!backup) {
+          if (showMessage) showToast('Belum ada cadangan otomatis yang dapat dipulihkan.', 'warning');
+          return false;
+        }
+        const hasCurrent = appState.transactions.length || appState.hiddenTransactions.length || appState.archives.length || appState.auditLogs.length;
+        if (showMessage && hasCurrent && !confirm('Pulihkan cadangan otomatis? Data transaksi, arsip, dan audit saat ini akan diganti dengan isi cadangan.')) return false;
+        appState.transactions = Array.isArray(backup.transactions) ? backup.transactions : [];
+        appState.hiddenTransactions = Array.isArray(backup.hiddenTransactions) ? backup.hiddenTransactions : [];
+        appState.archives = Array.isArray(backup.archives) ? backup.archives : [];
+        appState.auditLogs = Array.isArray(backup.auditLogs) ? backup.auditLogs : [];
+        safeWriteStorage(STORAGE_KEYS.TRANSACTIONS, appState.transactions);
+        safeWriteStorage(STORAGE_KEYS.HIDDEN_TRANSACTIONS, appState.hiddenTransactions);
+        safeWriteStorage(STORAGE_KEYS.ARCHIVES, appState.archives);
+        safeWriteStorage(STORAGE_KEYS.AUDIT, appState.auditLogs);
+        refreshAllViews();
+        const status = document.getElementById('backup-status');
+        if (status) status.textContent = `Cadangan terakhir: ${new Date(backup.savedAt).toLocaleString('id-ID')}`;
+        if (showMessage) showToast('Cadangan berhasil dipulihkan.', 'success');
+        return true;
+      } catch (err) {
+        if (showMessage) showToast('Gagal memulihkan cadangan otomatis pada perangkat ini.', 'error');
+        return false;
+      }
+    }
+
+    async function importLocalBackup(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const backup = parsed && parsed.app === 'SISTEM SPBU NGABENREJO' ? parsed : parsed;
+        if (!backup || !Array.isArray(backup.transactions) || !Array.isArray(backup.archives) || !Array.isArray(backup.auditLogs)) {
+          throw new Error('Format cadangan tidak sesuai');
+        }
+        if (!confirm(`Impor ${backup.transactions.length} transaksi dari file cadangan? Data saat ini akan diganti.`)) return;
+        appState.transactions = backup.transactions;
+        appState.hiddenTransactions = Array.isArray(backup.hiddenTransactions) ? backup.hiddenTransactions : [];
+        appState.archives = backup.archives;
+        appState.auditLogs = backup.auditLogs;
+        safeWriteStorage(STORAGE_KEYS.TRANSACTIONS, appState.transactions);
+        safeWriteStorage(STORAGE_KEYS.HIDDEN_TRANSACTIONS, appState.hiddenTransactions);
+        safeWriteStorage(STORAGE_KEYS.ARCHIVES, appState.archives);
+        safeWriteStorage(STORAGE_KEYS.AUDIT, appState.auditLogs);
+        await writeDurableBackup();
+        refreshAllViews();
+        showToast('File cadangan berhasil dipulihkan.', 'success');
+      } catch (_) {
+        showToast('File cadangan tidak valid atau tidak dapat dibaca.', 'error');
+      }
+    }
+
+    async function downloadLocalBackup() {
+      try {
+        const backup = await writeDurableBackup();
+        const blob = new Blob([JSON.stringify({ app: 'SISTEM SPBU NGABENREJO', version: 1, ...backup }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Cadangan_SPBU_Ngabenrejo_${getFormattedDateParts().dateStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('File cadangan JSON berhasil disiapkan.', 'success');
+      } catch (_) {
+        showToast('Tidak dapat membuat cadangan. Periksa izin penyimpanan browser.', 'error');
+      }
+    }
+
+    function sanitizeText(str) {
+      if (typeof str !== 'string') return '';
+      return str.replace(/[<>"'`]/g, '').trim();
+    }
+
+    function normalizePlate(raw) {
+      return sanitizeText(raw).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    }
+
+    function formatPlateDisplay(raw) {
+      const clean = normalizePlate(raw);
+      const m = clean.match(/^([A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$/);
+      if (m) return `${m[1]} ${m[2]} ${m[3]}`.trim();
+      return sanitizeText(raw).toUpperCase();
+    }
+
+    function getNowWIB() {
+      const now = new Date();
+      const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+      return new Date(utcMs + 7 * 3600000);
+    }
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+
+    function getFormattedDateParts(d = getNowWIB()) {
+      const dd = pad2(d.getDate());
+      const mm = pad2(d.getMonth() + 1);
+      const yyyy = d.getFullYear();
+      const dateStr = `${dd}-${mm}-${yyyy}`;
+      const dayName = HARI_ID[d.getDay()];
+      const prettyDate = `${dayName}, ${dd} ${BULAN_ID[d.getMonth()]} ${yyyy}`;
+      const timeStr = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      const hour = d.getHours();
+      let shiftName = 'Shift 1';
+      let shiftRange = '07:00 - 14:00';
+      if (hour >= 7 && hour < 14) {
+        shiftName = 'Shift 1';
+        shiftRange = '07:00 - 14:00';
+      } else if (hour >= 14 && hour < 21) {
+        shiftName = 'Shift 2';
+        shiftRange = '14:00 - 21:00';
+      } else {
+        shiftName = 'Shift 3';
+        shiftRange = '21:00 - 07:00';
+      }
+      return { dateStr, dayName, prettyDate, timeStr, shiftName, shiftRange };
+    }
+
+    function getActiveSessionTransactions(dateStr = getFormattedDateParts().dateStr) {
+      return appState.transactions.filter(t => t.date === dateStr && (t.resetCycle || '') === (appState.lastResetToken || ''));
+    }
+
+    async function sha256Hex(message) {
+      if (window.crypto && window.crypto.subtle) {
+        try {
+          const msgUint8 = new TextEncoder().encode(message);
+          const hashBuffer = await window.crypto.subtle.digest('SHA-256', msgUint8);
+          return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+        } catch (_) {}
+      }
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < message.length; i++) {
+        const ch = message.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(16, '0');
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-emerald-600 text-white border-emerald-400',
+        error: 'bg-red-600 text-white border-red-400',
+        warning: 'bg-amber-500 text-slate-950 border-amber-300',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+      el.className = `px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold flex items-center justify-between gap-2 transition-all ${styles[type] || styles.info}`;
+      el.innerHTML = `<span>${sanitizeText(msg)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3400);
+    }
+
+    function triggerAlertAlarm() {
+      try { if (navigator.vibrate) navigator.vibrate([250, 100, 250, 100, 400]); } catch (_) {}
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(780, ctx.currentTime);
+        osc.frequency.setValueAtTime(520, ctx.currentTime + 0.18);
+        osc.frequency.setValueAtTime(840, ctx.currentTime + 0.36);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.6);
+      } catch (_) {}
+    }
+
+    function appendAuditLog(eventType, detail) {
+      const now = getFormattedDateParts();
+      const actorName = appState.session ? appState.session.name : 'Sistem';
+      const actorRole = appState.session ? appState.session.role : 'SYSTEM';
+      const entry = {
+        id: 'AUD-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        timestamp: `${now.dateStr} ${now.timeStr}`,
+        eventType,
+        actorName,
+        actorRole,
+        detail
+      };
+      appState.auditLogs.unshift(entry);
+      if (appState.auditLogs.length > 200) appState.auditLogs.length = 200;
+      safeWriteStorage(STORAGE_KEYS.AUDIT, appState.auditLogs);
+      pushAuditToSupabase(entry);
+    }
+
+    function isSecretKeyViolation(key) {
+      if (!key) return false;
+      const lower = key.toLowerCase();
+      return lower.includes('sb_secret_') || lower.includes('service_role');
+    }
+
+    function initSupabaseClient(url, publishableKey) {
+      if (!url || !publishableKey) return null;
+      if (isSecretKeyViolation(publishableKey)) {
+        showToast('DITOLAK: Jangan masukkan sb_secret_ di frontend! Gunakan sb_publishable_.', 'error');
+        return null;
+      }
+      if (!window.supabase || !window.supabase.createClient) return null;
+      try {
+        return window.supabase.createClient(url.trim(), publishableKey.trim());
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function verifySupabaseConnection(showFeedback = false) {
+      const headerBadge = document.getElementById('header-sync-badge');
+
+      if (!appState.supabaseClient || (appState.session && appState.session.authMode === 'LOCAL')) {
+        appState.dbConnected = false;
+        if (headerBadge) { headerBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> LOKAL'; headerBadge.className = 'px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-amber-300 flex items-center gap-1'; }
+        return false;
+      }
+
+      const t0 = performance.now();
+      appState.apiCallsCount++;
+      try {
+        const { error } = await appState.supabaseClient.from('transactions').select('id').limit(1);
+        const latency = Math.round(performance.now() - t0);
+        if (error) throw error;
+
+        appState.dbConnected = true;
+        appState.dbLatencyMs = latency;
+
+        if (headerBadge) { headerBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> AKTIF'; headerBadge.className = 'px-2 py-1 rounded-lg bg-emerald-950 border border-emerald-700 text-[10px] font-bold text-emerald-300 flex items-center gap-1'; }
+
+        updateMonitoringMetrics();
+        subscribeRealtimeTransactions();
+        if (showFeedback) showToast('Sinkronisasi data berhasil diperbarui.', 'success');
+        return true;
+      } catch (err) {
+        appState.dbConnected = false;
+        if (showFeedback) showToast('Perangkat berjalan dalam mode penyimpanan lokal.', 'info');
+        updateMonitoringMetrics();
+        return false;
+      }
+    }
+
+    function subscribeRealtimeTransactions() {
+      if (!appState.supabaseClient || appState.realtimeChannel) return;
+      try {
+        appState.realtimeChannel = appState.supabaseClient
+          .channel('spbu-tx-realtime')
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'transactions' }, () => {
+            pullTransactionsFromSupabase();
+          })
+          .subscribe();
+      } catch (_) {}
+    }
+
+    async function pushTransactionToSupabase(tx) {
+      if (!appState.supabaseClient || (appState.session && appState.session.authMode === 'LOCAL')) return false;
+      appState.apiCallsCount++;
+      try {
+        const payload = {
+          id: tx.id,
+          tx_date: tx.date,
+          tx_day: tx.day,
+          tx_time: tx.time,
+          shift_name: tx.shift,
+          plate_number: tx.plate || null,
+          has_plate: tx.hasPlate,
+          verification_method: tx.method,
+          status: tx.status,
+          operator_name: tx.operator,
+          plate_photo_url: tx.platePhoto || null,
+          vehicle_photo_url: tx.vehiclePhoto || null,
+          visual_fingerprint: tx.fingerprint || null,
+          similarity_score: tx.similarity || 0,
+          notes: tx.notes || ''
+        };
+        const { data, error } = await appState.supabaseClient.from('transactions').upsert(payload).select();
+        if (!error && data && data.length > 0) {
+          tx.synced = true;
+          safeWriteStorage(STORAGE_KEYS.TRANSACTIONS, appState.transactions);
+          refreshAllViews();
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    async function pushAuditToSupabase(entry) {
+      if (!appState.supabaseClient || (appState.session && appState.session.authMode === 'LOCAL')) return;
+      appState.apiCallsCount++;
+      try {
+        await appState.supabaseClient.from('audit_logs').insert({
+          id: entry.id,
+          event_type: entry.eventType,
+          actor_name: entry.actorName,
+          actor_role: entry.actorRole,
+          detail: entry.detail
+        });
+      } catch (_) {}
+    }
+
+    async function pullTransactionsFromSupabase() {
+      if (!appState.supabaseClient || (appState.session && appState.session.authMode === 'LOCAL')) return;
+      appState.apiCallsCount++;
+      try {
+        const { data, error } = await appState.supabaseClient
+          .from('transactions')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(300);
+        if (!error && Array.isArray(data)) {
+          const localMap = new Map(appState.transactions.map(t => [t.id, t]));
+          data.forEach(row => {
+            const existing = localMap.get(row.id);
+            localMap.set(row.id, {
+              id: row.id,
+              date: row.tx_date,
+              day: row.tx_day,
+              time: row.tx_time,
+              shift: row.shift_name,
+              plate: row.plate_number || '',
+              hasPlate: row.has_plate,
+              method: row.verification_method,
+              status: row.status,
+              operator: row.operator_name,
+              platePhoto: row.plate_photo_url,
+              vehiclePhoto: row.vehicle_photo_url,
+              fingerprint: row.visual_fingerprint,
+              similarity: Number(row.similarity_score || 0),
+              notes: row.notes || '',
+              resetCycle: existing ? existing.resetCycle : (appState.lastResetToken || ''),
+              synced: true
+            });
+          });
+          appState.transactions = Array.from(localMap.values());
+          safeWriteStorage(STORAGE_KEYS.TRANSACTIONS, appState.transactions);
+          refreshAllViews();
+        }
+      } catch (_) {}
+    }
+
+    async function syncAllWithSupabase(notify = false) {
+      if (!appState.supabaseClient) {
+        if (notify) showToast('Sinkronisasi lokal diperbarui.', 'info');
+        return false;
+      }
+      if (appState.session && appState.session.authMode === 'LOCAL') {
+        if (notify) showToast('Data perangkat lokal sudah mutakhir.', 'info');
+        return false;
+      }
+      const { data: authData } = await appState.supabaseClient.auth.getSession();
+      if (!authData?.session) {
+        if (notify) showToast('Silakan masuk ulang untuk memperbarui data.', 'warning');
+        return false;
+      }
+      const ok = await verifySupabaseConnection(false);
+      if (!ok) {
+        if (notify) showToast('Perangkat sedang offline, data tersimpan aman di memori lokal.', 'info');
+        return false;
+      }
+      for (const tx of appState.transactions.filter(t => !t.synced)) await pushTransactionToSupabase(tx);
+      await pullTransactionsFromSupabase();
+      updateMonitoringMetrics();
+      if (notify) showToast(`Data berhasil diperbarui (${appState.transactions.length} transaksi)`, 'success');
+      return true;
+    }
+
+    function togglePassVisibility(inputId) {
+      const el = document.getElementById(inputId);
+      el.type = el.type === 'password' ? 'text' : 'password';
+    }
+
+    function saveDeviceCameraPreference(mode) {
+      appState.facingMode = mode === 'user' ? 'user' : 'environment';
+      safeWriteStorage(STORAGE_KEYS.DEVICE_PREFS, { facingMode: appState.facingMode });
+      showToast(`Kamera default diatur ke: ${appState.facingMode === 'environment' ? 'Kamera Belakang' : 'Kamera Depan'}`, 'success');
+    }
+
+    function testDeviceAlarmAndCamera() {
+      triggerAlertAlarm();
+      showToast('Uji suara alarm peringatan & getar perangkat aktif!', 'warning');
+    }
+
+    function clearOldPhotoCache() {
+      if (appState.transactions.length === 0) {
+        showToast('Tidak ada cache foto yang perlu dibersihkan.', 'info');
+        return;
+      }
+      let clearedCount = 0;
+      appState.transactions = appState.transactions.map((tx, idx) => {
+        if (idx >= 5 && (tx.vehiclePhoto || tx.platePhoto)) {
+          clearedCount++;
+          return { ...tx, vehiclePhoto: null, platePhoto: null };
+        }
+        return tx;
+      });
+      safeWriteStorage(STORAGE_KEYS.TRANSACTIONS, appState.transactions);
+      appendAuditLog('CLEAR_PHOTO_CACHE', `Membersihkan ${clearedCount} cache foto lama pada memori perangkat.`);
+      refreshAllViews();
+      showToast(clearedCount > 0 ? `${clearedCount} cache foto lama berhasil dibersihkan.` : 'Memori foto sudah optimal.', 'success');
+    }
+
+    function resetDevicePreferences() {
+      appState.facingMode = 'environment';
+      safeWriteStorage(STORAGE_KEYS.DEVICE_PREFS, { facingMode: 'environment' });
+      const camSelect = document.getElementById('device-camera-select');
+      if (camSelect) camSelect.value = 'environment';
+      showToast('Setelan perangkat dikembalikan ke pengaturan awal.', 'info');
+    }
+
+    // ============================================================================
+    // LOGIN HYBRID: SUPABASE AUTH + AKUN LOKAL / 1-KLIK MASUK CEPAT
+    // ============================================================================
+    async function handleHybridLogin(e) {
+      e.preventDefault();
+      const nowMs = Date.now();
+      const banner = document.getElementById('rate-limit-banner');
+      if (nowMs < appState.loginLockedUntil) {
+        const sisa = Math.ceil((appState.loginLockedUntil - nowMs) / 1000);
+        banner.textContent = `Terlalu banyak percobaan gagal. Coba lagi dalam ${sisa} detik.`;
+        banner.classList.remove('hidden');
+        return;
+      }
+      banner.classList.add('hidden');
+
+      const email = sanitizeText(document.getElementById('login-email').value).toLowerCase().trim();
+      const password = document.getElementById('login-pass').value;
+      const submitBtn = document.getElementById('btn-login-submit');
+      const origLabel = submitBtn.textContent;
+      submitBtn.textContent = 'MEMERIKSA AKUN...';
+      submitBtn.disabled = true;
+
+      try {
+        const localMatch = appState.accounts.find(
+          a => a.email.toLowerCase() === email && a.pass === password
+        );
+        if (localMatch) {
+          appState.loginAttempts = 0;
+          appState.session = {
+            id: localMatch.id,
+            name: localMatch.name,
+            email: localMatch.email,
+            role: localMatch.role,
+            authMode: 'LOCAL'
+          };
+          safeWriteStorage(STORAGE_KEYS.SESSION, appState.session);
+          appendAuditLog('LOGIN_LOCAL', `Pengguna ${localMatch.name} (${localMatch.role}) berhasil login.`);
+          showToast(`Selamat datang, ${localMatch.name}!`, 'success');
+          enterMainApp();
+          return;
+        }
+
+        if (false && appState.supabaseClient && navigator.onLine) {
+          const { data, error } = await appState.supabaseClient.auth.signInWithPassword({ email, password });
+          if (!error && data?.user) {
+            const { data: profile } = await appState.supabaseClient
+              .from('profiles')
+              .select('user_id, full_name, role')
+              .eq('user_id', data.user.id)
+              .single();
+
+            const role = profile && ['ADMIN', 'OPERATOR', 'USER'].includes(profile.role) ? profile.role : 'OPERATOR';
+            const fullName = profile?.full_name || data.user.email || email;
+
+            appState.loginAttempts = 0;
+            appState.session = {
+              id: data.user.id,
+              name: fullName,
+              email: data.user.email || email,
+              role,
+              authMode: 'SUPABASE'
+            };
+            safeWriteStorage(STORAGE_KEYS.SESSION, appState.session);
+            appendAuditLog('LOGIN_CLOUD', `Pengguna ${fullName} (${role}) berhasil login via Supabase.`);
+            await verifySupabaseConnection(false);
+            await pullTransactionsFromSupabase();
+            showToast(`Selamat datang, ${fullName}!`, 'success');
+            enterMainApp();
+            return;
+          }
+        }
+
+        appState.loginAttempts++;
+        if (appState.loginAttempts >= 5) {
+          appState.loginLockedUntil = Date.now() + 60000;
+          appState.loginAttempts = 0;
+          banner.textContent = 'Login dikunci 60 detik setelah 5 percobaan gagal.';
+          banner.classList.remove('hidden');
+        } else {
+          showToast(`Email/Password tidak cocok (${appState.loginAttempts}/5). Gunakan tombol 1-Klik Masuk Cepat di bawah.`, 'error');
+        }
+      } finally {
+        submitBtn.textContent = origLabel;
+        submitBtn.disabled = false;
+      }
+    }
+
+    async function handleLogout() {
+      stopLiveCamera();
+      if (appState.supabaseClient && appState.session?.authMode === 'SUPABASE') {
+        try { await appState.supabaseClient.auth.signOut(); } catch (_) {}
+      }
+      appState.session = null;
+      localStorage.removeItem(STORAGE_KEYS.SESSION);
+      document.getElementById('main-app').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      renderAuthScreen();
+    }
+
+    function renderAuthScreen() {
+      const listEl = document.getElementById('quick-accounts-list');
+      if (listEl) listEl.innerHTML = '';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function handleAddLocalAccount(e) {
+      if (e) e.preventDefault();
+      showToast('Mode satu akun aktif. Penambahan akun dinonaktifkan.', 'warning');
+    }
+
+    function deleteLocalAccount(accId) {
+      showToast('Mode satu akun aktif. Akun utama tidak dapat dihapus dari layar ini.', 'warning');
+    }
+
+    function enterMainApp() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('main-app').classList.remove('hidden');
+
+      const role = appState.session.role;
+      const roleBadge = document.getElementById('header-role-badge');
+      roleBadge.textContent = role === 'ADMIN' ? 'OWNER / ADMIN' : role;
+      roleBadge.className = role === 'ADMIN'
+        ? 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-500 text-slate-950'
+        : role === 'OPERATOR'
+          ? 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-blue-500 text-white'
+          : 'px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-400 text-slate-950';
+
+      const isUserReadonly = role === 'USER';
+      document.getElementById('user-readonly-banner').classList.toggle('hidden', !isUserReadonly);
+      document.getElementById('admin-account-manager').classList.add('hidden'); // single-account mode
+      document.getElementById('btn-manual-reset').classList.toggle('hidden', role !== 'ADMIN');
+
+      const camSelect = document.getElementById('device-camera-select');
+      if (camSelect) camSelect.value = appState.facingMode || 'environment';
+
+      switchTab(role === 'USER' ? 'rekap' : 'scan');
+      refreshAllViews();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function appendPlatePrefix(prefix) {
+      const inp = document.getElementById('plate-number-input');
+      inp.value = prefix;
+      inp.focus();
+    }
+
+    function clearPlateInput() {
+      document.getElementById('plate-number-input').value = '';
+      appState.capturedPlatePhotoDataUrl = null;
+      document.getElementById('plate-photo-thumb').classList.add('hidden');
+    }
+
+    function triggerPlatePhoto() {
+      document.getElementById('input-plate-photo').click();
+    }
+
+    function handlePlatePhotoSelected(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      compressImageFile(file, 360, 0.72, (dataUrl) => {
+        appState.capturedPlatePhotoDataUrl = dataUrl;
+        const img = document.getElementById('plate-photo-thumb');
+        img.src = dataUrl;
+        img.classList.remove('hidden');
+        showToast('Foto plat nomor terlampir.', 'success');
+      });
+      e.target.value = '';
+    }
+
+    function makeMotorcyclePlateStampCard(plateText, dateText, timeText, shiftText) {
+      const c = document.createElement('canvas');
+      c.width = 420;
+      c.height = 240;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 420, 240);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(12, 12, 396, 216);
+
+      ctx.fillStyle = '#059669';
+      ctx.fillRect(28, 24, 364, 34);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('SISTEM SPBU NGABENREJO • BUKTI PLAT MOTOR', 210, 46);
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(82, 122, 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(138, 122, 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(82, 122);
+      ctx.lineTo(100, 96);
+      ctx.lineTo(122, 96);
+      ctx.lineTo(138, 122);
+      ctx.moveTo(122, 96);
+      ctx.lineTo(116, 82);
+      ctx.lineTo(128, 82);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 30px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(plateText || 'TANPA PLAT', 168, 118);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(`${dateText}`, 28, 174);
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 14px monospace';
+      ctx.fillText(`${timeText} WIB • ${shiftText}`, 28, 198);
+
+      return c.toDataURL('image/png');
+    }
+
+    async function verifyByLicensePlate() {
+      if (appState.session && appState.session.role === 'USER') {
+        showToast('Akun USER hanya memiliki izin baca (Read-Only).', 'warning');
+        return;
+      }
+      const raw = document.getElementById('plate-number-input').value;
+      const norm = normalizePlate(raw);
+      if (norm.length < 3) {
+        showToast('Ketik nomor polisi dengan benar (minimal 3 karakter).', 'warning');
+        document.getElementById('plate-number-input').focus();
+        return;
+      }
+
+      const displayPlate = formatPlateDisplay(raw);
+      const now = getFormattedDateParts();
+      const autoStampPhoto = appState.capturedPlatePhotoDataUrl || makeMotorcyclePlateStampCard(displayPlate, now.prettyDate, now.timeStr, now.shiftName);
+
+      const existing = getActiveSessionTransactions(now.dateStr).find(
+        t => t.status === 'APPROVED' && normalizePlate(t.plate) === norm
+      );
+
+      if (existing) {
+        triggerAlertAlarm();
+        appState.pendingSuspect = {
+          reasonType: 'DUPLICATE_PLATE',
+          plate: displayPlate,
+          hasPlate: true,
+          method: 'Verifikasi Plat Nomor',
+          platePhoto: autoStampPhoto,
+          vehiclePhoto: appState.capturedVehicleDataUrl,
+          fingerprint: appState.capturedVehicleFingerprint,
+          similarity: 100,
+          previousTx: existing
+        };
+        openSuspectAlertModal(
+          'PLAT NOMOR GANDA TERDETEKSI!',
+          `Plat ${displayPlate} sudah mengisi BBM hari ini pukul ${existing.time} (${existing.shift})`,
+          existing.platePhoto || existing.vehiclePhoto,
+          `${existing.plate} • ${existing.time} (${existing.shift})`,
+          autoStampPhoto,
+          `${displayPlate} • ${now.timeStr} (${now.shiftName})`,
+          'Kecocokan Plat Nomor: 100% (Ditolak Otomatis)'
+        );
+        return;
+      }
+
+      const tx = {
+        id: 'TX-' + Date.now(),
+        date: now.dateStr,
+        day: now.dayName,
+        time: now.timeStr,
+        shift: now.shiftName,
+        plate: displayPlate,
+        hasPlate: true,
+        method: 'Verifikasi Plat Nomor',
+        status: 'APPROVED',
+        operator: appState.session.name,
+        platePhoto: autoStampPhoto,
+        vehiclePhoto: appState.capturedVehicleDataUrl || null,
+        fingerprint: appState.capturedVehicleFingerprint || null,
+        similarity: 0,
+        notes: 'Lolos verifikasi plat nomor motor',
+        resetCycle: appState.lastResetToken || '',
+        synced: false
+      };
+
+      await saveNewTransaction(tx);
+      clearPlateInput();
+      showToast(`LOLOS: ${displayPlate} dicatat pada ${now.timeStr} (${now.shiftName})`, 'success');
+    }
+
+    async function startDirectLiveCamera() {
+      if (appState.session && appState.session.role === 'USER') {
+        showToast('Akun USER tidak memiliki izin input pemindaian.', 'warning');
+        return;
+      }
+      stopLiveCamera();
+      const video = document.getElementById('live-camera-video');
+      const placeholder = document.getElementById('camera-idle-placeholder');
+      const preview = document.getElementById('vehicle-photo-preview');
+      const controls = document.getElementById('live-camera-controls');
+
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: appState.facingMode }, width: { ideal: 960 }, height: { ideal: 720 } },
+            audio: false
+          });
+          appState.liveStream = stream;
+          video.srcObject = stream;
+          placeholder.classList.add('hidden');
+          preview.classList.add('hidden');
+          video.classList.remove('hidden');
+          controls.classList.remove('hidden');
+          if (window.lucide) lucide.createIcons();
+          return;
+        } catch (err) {
+          document.getElementById('input-fallback-camera').click();
+          return;
+        }
+      }
+      document.getElementById('input-fallback-camera').click();
+    }
+
+    function switchCameraFacing() {
+      appState.facingMode = appState.facingMode === 'environment' ? 'user' : 'environment';
+      startDirectLiveCamera();
+    }
+
+    function stopLiveCamera() {
+      if (appState.liveStream) {
+        appState.liveStream.getTracks().forEach(t => t.stop());
+        appState.liveStream = null;
+      }
+      const video = document.getElementById('live-camera-video');
+      const controls = document.getElementById('live-camera-controls');
+      if (video) video.classList.add('hidden');
+      if (controls) controls.classList.add('hidden');
+    }
+
+    function captureLivePhotoAndAnalyze() {
+      const video = document.getElementById('live-camera-video');
+      if (!video || !video.videoWidth) {
+        showToast('Kamera belum siap, tunggu sebentar.', 'warning');
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      const targetW = 480;
+      const targetH = Math.round((video.videoHeight / video.videoWidth) * targetW) || 360;
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, targetW, targetH);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      stopLiveCamera();
+      applyCapturedVehiclePhoto(dataUrl, 'Foto Langsung');
+    }
+
+    function triggerGalleryUpload() {
+      if (appState.session && appState.session.role === 'USER') {
+        showToast('Akun USER tidak memiliki izin input pemindaian.', 'warning');
+        return;
+      }
+      stopLiveCamera();
+      document.getElementById('input-gallery-upload').click();
+    }
+
+    function handleVehicleImageFile(e, sourceLabel) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      compressImageFile(file, 480, 0.82, (dataUrl) => {
+        applyCapturedVehiclePhoto(dataUrl, sourceLabel);
+      });
+      e.target.value = '';
+    }
+
+    function compressImageFile(file, maxWidth, quality, callback) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const scale = Math.min(1, maxWidth / img.width);
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          callback(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function applyCapturedVehiclePhoto(dataUrl, sourceLabel) {
+      const preview = document.getElementById('vehicle-photo-preview');
+      const placeholder = document.getElementById('camera-idle-placeholder');
+      const badge = document.getElementById('photo-ai-badge');
+
+      preview.src = dataUrl;
+      preview.classList.remove('hidden');
+      placeholder.classList.add('hidden');
+      badge.textContent = `${sourceLabel} • AI Presisi Tinggi Memeriksa...`;
+      badge.classList.remove('hidden');
+
+      appState.capturedVehicleDataUrl = dataUrl;
+      extractVisualFingerprintFromDataUrl(dataUrl, (fp) => {
+        appState.capturedVehicleFingerprint = fp;
+        badge.textContent = `${sourceLabel} • AI Presisi Aktif`;
+        verifyCurrentVehiclePhoto();
+      });
+    }
+
+    function extractVisualFingerprintFromDataUrl(dataUrl, callback) {
+      const img = new Image();
+      img.onload = () => {
+        const size = 96;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, size, size);
+        const pixels = ctx.getImageData(0, 0, size, size).data;
+
+        const bodyHue = new Array(24).fill(0);
+        const bodySat = new Array(12).fill(0);
+        const envHue = new Array(18).fill(0);
+        const envLum = new Array(8).fill(0);
+        const lumGrid = new Float32Array(size * size);
+
+        let sumLum = 0;
+        let sumLumSq = 0;
+
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const pIdx = y * size + x;
+            const idx = pIdx * 4;
+            const r = pixels[idx] / 255;
+            const g = pixels[idx + 1] / 255;
+            const b = pixels[idx + 2] / 255;
+
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            lumGrid[pIdx] = lum;
+            sumLum += lum;
+            sumLumSq += lum * lum;
+
+            const max = Math.max(r, g, b), min = Math.min(r, g, b);
+            const d = max - min;
+            const s = max === 0 ? 0 : d / max;
+            let h = 0;
+            if (d !== 0) {
+              if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+              else if (max === g) h = ((b - r) / d + 2) / 6;
+              else h = ((r - g) / d + 4) / 6;
+            }
+
+            const isCenter = (x >= 20 && x <= 76 && y >= 22 && y <= 84);
+            if (isCenter) {
+              if (s > 0.12) bodyHue[Math.min(23, Math.floor(h * 24))] += 1;
+              bodySat[Math.min(11, Math.floor(s * 12))] += 1;
+            } else {
+              if (s > 0.12) envHue[Math.min(17, Math.floor(h * 18))] += 1;
+              envLum[Math.min(7, Math.floor(lum * 8))] += 1;
+            }
+          }
+        }
+
+        const totalPx = size * size;
+        const meanLum = sumLum / totalPx;
+        const stdLum = Math.sqrt(Math.max(0, (sumLumSq / totalPx) - meanLum * meanLum));
+
+        const normalizeArr = (arr) => {
+          const s = arr.reduce((a, b) => a + b, 0) || 1;
+          return arr.map(v => +(v / s).toFixed(4));
+        };
+
+        const zGrid = new Float32Array(size * size);
+        for (let i = 0; i < totalPx; i++) {
+          zGrid[i] = stdLum > 0.01 ? (lumGrid[i] - meanLum) / stdLum : 0;
+        }
+
+        const hogFeatures = [];
+        const cellW = 28;
+        const cellH = 31;
+        for (let cy = 0; cy < 2; cy++) {
+          for (let cx = 0; cx < 2; cx++) {
+            const bins = new Array(8).fill(0);
+            const startX = 20 + cx * cellW;
+            const startY = 22 + cy * cellH;
+            for (let y = startY + 1; y < startY + cellH - 1; y++) {
+              for (let x = startX + 1; x < startX + cellW - 1; x++) {
+                const gx = zGrid[y * size + (x + 1)] - zGrid[y * size + (x - 1)];
+                const gy = zGrid[(y + 1) * size + x] - zGrid[(y - 1) * size + x];
+                const mag = Math.sqrt(gx * gx + gy * gy);
+                let ang = Math.atan2(gy, gx);
+                if (ang < 0) ang += Math.PI * 2;
+                const binIdx = Math.min(7, Math.floor((ang / (Math.PI * 2)) * 8));
+                bins[binIdx] += mag;
+              }
+            }
+            hogFeatures.push(...normalizeArr(bins));
+          }
+        }
+
+        const detailGrid = [];
+        for (let gy = 0; gy < 8; gy++) {
+          for (let gx = 0; gx < 8; gx++) {
+            let acc = 0, cnt = 0;
+            const x0 = 20 + gx * 7, y0 = 22 + gy * 7;
+            for (let y = y0; y < y0 + 7; y++) {
+              for (let x = x0; x < x0 + 7; x++) {
+                acc += zGrid[y * size + x];
+                cnt++;
+              }
+            }
+            detailGrid.push(+(acc / (cnt || 1)).toFixed(3));
+          }
+        }
+
+        const dHashBits = [];
+        for (let row = 0; row < 8; row++) {
+          const py = 24 + row * 7;
+          const rowSamples = [];
+          for (let col = 0; col < 17; col++) {
+            const px = 20 + Math.round(col * 3.5);
+            rowSamples.push(zGrid[py * size + px]);
+          }
+          for (let col = 0; col < 16; col++) {
+            dHashBits.push(rowSamples[col] > rowSamples[col + 1] ? 1 : 0);
+          }
+        }
+
+        const aHashBits = [];
+        const meanDetail = detailGrid.reduce((a, b) => a + b, 0) / detailGrid.length;
+        for (let i = 0; i < detailGrid.length; i++) {
+          aHashBits.push(detailGrid[i] >= meanDetail ? 1 : 0);
+        }
+
+        let edgeEnergy = 0;
+        for (let y = 22; y < 83; y++) {
+          for (let x = 20; x < 75; x++) {
+            edgeEnergy += Math.abs(zGrid[y * size + x] - zGrid[y * size + x + 1]) +
+                          Math.abs(zGrid[y * size + x] - zGrid[(y + 1) * size + x]);
+          }
+        }
+        const sharpness = +(edgeEnergy / (61 * 55)).toFixed(3);
+
+        callback({
+          bodyHue: normalizeArr(bodyHue),
+          bodySat: normalizeArr(bodySat),
+          envHue: normalizeArr(envHue),
+          envLum: normalizeArr(envLum),
+          hogFeatures,
+          detailGrid,
+          dHashBits,
+          aHashBits,
+          meanLum: +meanLum.toFixed(3),
+          stdLum: +stdLum.toFixed(3),
+          sharpness
+        });
+      };
+      img.src = dataUrl;
+    }
+
+    function computeVisualSimilarity(fp1, fp2) {
+      if (!fp1 || !fp2) return { total: 0, bodyScore: 0, markScore: 0, envScore: 0 };
+
+      const cosineSim = (a, b) => {
+        if (!a || !b || a.length !== b.length) return 0;
+        let dot = 0, na = 0, nb = 0;
+        for (let i = 0; i < a.length; i++) {
+          dot += a[i] * b[i];
+          na += a[i] * a[i];
+          nb += b[i] * b[i];
+        }
+        if (na === 0 || nb === 0) return 0;
+        return Math.max(0, dot / (Math.sqrt(na) * Math.sqrt(nb)));
+      };
+
+      const pearsonSim = (a, b) => {
+        if (!a || !b || a.length !== b.length) return 0;
+        const n = a.length;
+        const meanA = a.reduce((s, v) => s + v, 0) / n;
+        const meanB = b.reduce((s, v) => s + v, 0) / n;
+        let num = 0, da = 0, db = 0;
+        for (let i = 0; i < n; i++) {
+          const xa = a[i] - meanA;
+          const xb = b[i] - meanB;
+          num += xa * xb;
+          da += xa * xa;
+          db += xb * xb;
+        }
+        if (da === 0 || db === 0) return 0;
+        return Math.max(0, (num / Math.sqrt(da * db) + 1) / 2);
+      };
+
+      const hammingSim = (bits1, bits2) => {
+        if (!bits1 || !bits2 || bits1.length !== bits2.length) return 0;
+        let same = 0;
+        for (let i = 0; i < bits1.length; i++) {
+          if (bits1[i] === bits2[i]) same++;
+        }
+        return same / bits1.length;
+      };
+
+      const simBodyHue = cosineSim(fp1.bodyHue, fp2.bodyHue);
+      const simBodySat = cosineSim(fp1.bodySat, fp2.bodySat);
+      const simHog = cosineSim(fp1.hogFeatures, fp2.hogFeatures);
+      const simDetail = pearsonSim(fp1.detailGrid, fp2.detailGrid);
+      const simDHash = hammingSim(fp1.dHashBits, fp2.dHashBits);
+      const simAHash = hammingSim(fp1.aHashBits, fp2.aHashBits);
+      const simEnvHue = cosineSim(fp1.envHue, fp2.envHue);
+      const simEnvLum = cosineSim(fp1.envLum, fp2.envLum);
+
+      const bodyScore = Math.round((simBodyHue * 0.45 + simBodySat * 0.25 + simHog * 0.30) * 100);
+      const markScore = Math.round((simDHash * 0.45 + simAHash * 0.25 + simDetail * 0.30) * 100);
+      const envScore = Math.round((simEnvHue * 0.55 + simEnvLum * 0.45) * 100);
+
+      const total = Math.min(99, Math.round(bodyScore * 0.42 + markScore * 0.40 + envScore * 0.18));
+      return { total, bodyScore, markScore, envScore };
+    }
+
+    async function verifyCurrentVehiclePhoto() {
+      const fp = appState.capturedVehicleFingerprint;
+      if (!appState.capturedVehicleDataUrl || !fp) return;
+
+      const now = getFormattedDateParts();
+      const rawPlate = document.getElementById('plate-number-input').value;
+      const displayPlate = normalizePlate(rawPlate).length >= 3 ? formatPlateDisplay(rawPlate) : 'TANPA PLAT';
+
+      if (fp.meanLum < 0.11 || fp.meanLum > 0.93 || fp.sharpness < 0.08) {
+        const anomalyMsg = fp.meanLum < 0.11
+          ? 'Kamera terlalu gelap / lensa tertutup saat memotret kendaraan'
+          : fp.meanLum > 0.93
+            ? 'Foto terlalu silau / pantulan cahaya berlebih'
+            : 'Objek kendaraan terlalu buram / tidak fokus';
+        triggerAlertAlarm();
+        appState.pendingSuspect = {
+          reasonType: 'AI_IMAGE_ANOMALY',
+          plate: displayPlate,
+          hasPlate: displayPlate !== 'TANPA PLAT',
+          method: 'Deteksi Kejanggalan Foto AI',
+          platePhoto: appState.capturedPlatePhotoDataUrl,
+          vehiclePhoto: appState.capturedVehicleDataUrl,
+          fingerprint: fp,
+          similarity: 99,
+          previousTx: { time: now.timeStr, shift: now.shiftName, plate: displayPlate }
+        };
+        openSuspectAlertModal(
+          'KEJANGGALAN FOTO TERDETEKSI AI!',
+          anomalyMsg,
+          appState.capturedVehicleDataUrl,
+          `Kecerahan: ${Math.round(fp.meanLum * 100)}% • Ketajaman: ${fp.sharpness}`,
+          appState.capturedVehicleDataUrl,
+          `${displayPlate} • ${now.timeStr} (${now.shiftName})`,
+          'Peringatan Kualitas & Kejanggalan Citra Otomatis'
+        );
+        return;
+      }
+
+      let bestMatch = null;
+      let bestMetrics = { total: 0, bodyScore: 0, markScore: 0, envScore: 0 };
+
+      const todayApproved = getActiveSessionTransactions(now.dateStr).filter(
+        t => t.status === 'APPROVED' && t.fingerprint
+      );
+
+      for (const prev of todayApproved) {
+        const m = computeVisualSimilarity(fp, prev.fingerprint);
+        if (m.total > bestMetrics.total) {
+          bestMetrics = m;
+          bestMatch = prev;
+        }
+      }
+
+      const isDuplicatePhoto = bestMatch && bestMetrics.markScore >= 94 && bestMetrics.total >= 92;
+      const isMatchingMarksAndBody = bestMatch && bestMetrics.markScore >= 86 && bestMetrics.bodyScore >= 82;
+      const isStrongCombinedMatch = bestMatch && bestMetrics.total >= 81;
+
+      if (isDuplicatePhoto || isMatchingMarksAndBody || isStrongCombinedMatch) {
+        triggerAlertAlarm();
+        const title = isDuplicatePhoto
+          ? 'KEJANGGALAN: FOTO & TANDA IDENTIK!'
+          : 'AI MENDETEKSI MOTOR & TANDA SAMA!';
+        const subtitle = isDuplicatePhoto
+          ? `Foto & tanda kendaraan identik dengan transaksi pukul ${bestMatch.time}`
+          : `Ciri bodi (${bestMetrics.bodyScore}%), tanda khusus (${bestMetrics.markScore}%) & sekitar (${bestMetrics.envScore}%) cocok`;
+
+        appState.pendingSuspect = {
+          reasonType: isDuplicatePhoto ? 'AI_REPLAY_PHOTO' : 'AI_VISUAL_MATCH',
+          plate: displayPlate,
+          hasPlate: displayPlate !== 'TANPA PLAT',
+          method: 'Deteksi Foto AI Presisi',
+          platePhoto: appState.capturedPlatePhotoDataUrl,
+          vehiclePhoto: appState.capturedVehicleDataUrl,
+          fingerprint: fp,
+          similarity: bestMetrics.total,
+          previousTx: bestMatch
+        };
+        openSuspectAlertModal(
+          title,
+          subtitle,
+          bestMatch.vehiclePhoto || bestMatch.platePhoto,
+          `${bestMatch.plate || 'TANPA PLAT'} • ${bestMatch.time} (${bestMatch.shift})`,
+          appState.capturedVehicleDataUrl,
+          `${displayPlate} • ${now.timeStr} (${now.shiftName})`,
+          `Akurasi Total: ${bestMetrics.total}% (Bodi: ${bestMetrics.bodyScore}% • Tanda: ${bestMetrics.markScore}% • Sekitar: ${bestMetrics.envScore}%)`
+        );
+        return;
+      }
+
+      const tx = {
+        id: 'TX-' + Date.now(),
+        date: now.dateStr,
+        day: now.dayName,
+        time: now.timeStr,
+        shift: now.shiftName,
+        plate: displayPlate,
+        hasPlate: displayPlate !== 'TANPA PLAT',
+        method: 'Verifikasi Foto AI',
+        status: 'APPROVED',
+        operator: appState.session.name,
+        platePhoto: appState.capturedPlatePhotoDataUrl,
+        vehiclePhoto: appState.capturedVehicleDataUrl,
+        fingerprint: fp,
+        similarity: bestMetrics.total,
+        notes: displayPlate === 'TANPA PLAT'
+          ? `Kendaraan tanpa plat lolos AI (Bodi:${bestMetrics.bodyScore}%, Tanda:${bestMetrics.markScore}%, Sekitar:${bestMetrics.envScore}%)`
+          : `Terverifikasi foto AI & plat (Skor kemiripan: ${bestMetrics.total}%)`,
+        resetCycle: appState.lastResetToken || '',
+        synced: false
+      };
+
+      await saveNewTransaction(tx);
+      clearPlateInput();
+      showToast(`TERVERIFIKASI AI (${displayPlate}) • ${now.timeStr}`, 'success');
+    }
+
+    async function saveNewTransaction(tx) {
+      appState.transactions.unshift(tx);
+      safeWriteStorage(STORAGE_KEYS.TRANSACTIONS, appState.transactions);
+      refreshAllViews();
+      try { await writeDurableBackup(); }
+      catch (err) {
+        console.error('Penyimpanan cadangan transaksi gagal:', err);
+        showToast('Transaksi tampil, tetapi cadangan perangkat gagal. Segera unduh JSON dan periksa ruang penyimpanan.', 'error');
+      }
+      await pushTransactionToSupabase(tx);
+    }
+
+    function openSuspectAlertModal(title, subtitle, prevImg, prevMeta, currImg, currMeta, simText) {
+      document.getElementById('alert-modal-title').textContent = title;
+      document.getElementById('alert-modal-subtitle').textContent = subtitle;
+      document.getElementById('alert-prev-img').src = prevImg || makePlaceholderDataUrl('Tidak Ada Foto');
+      document.getElementById('alert-prev-meta').textContent = prevMeta;
+      document.getElementById('alert-curr-img').src = currImg || makePlaceholderDataUrl('Tidak Ada Foto');
+      document.getElementById('alert-curr-meta').textContent = currMeta;
+      document.getElementById('alert-similarity-box').textContent = simText;
+      document.getElementById('override-form').classList.add('hidden');
+      document.getElementById('alert-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function makePlaceholderDataUrl(label) {
+      const c = document.createElement('canvas');
+      c.width = 300; c.height = 200;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, 300, 200);
+      ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(label, 150, 105);
+      return c.toDataURL();
+    }
+
+    function toggleOverrideForm() {
+      document.getElementById('override-form').classList.toggle('hidden');
+    }
+
+    async function confirmRejectSuspect() {
+      const s = appState.pendingSuspect;
+      if (!s) return;
+      const now = getFormattedDateParts();
+      const blockedTx = {
+        id: 'TX-' + Date.now(),
+        date: now.dateStr,
+        day: now.dayName,
+        time: now.timeStr,
+        shift: now.shiftName,
+        plate: s.plate,
+        hasPlate: s.hasPlate,
+        method: s.method,
+        status: 'BLOCKED',
+        operator: appState.session.name,
+        platePhoto: s.platePhoto,
+        vehiclePhoto: s.vehiclePhoto,
+        fingerprint: s.fingerprint,
+        similarity: s.similarity,
+        notes: `DITOLAK: Cocok ${s.similarity}% dengan transaksi ${s.previousTx.time}`,
+        resetCycle: appState.lastResetToken || '',
+        synced: false
+      };
+      await saveNewTransaction(blockedTx);
+      appendAuditLog('BLOCKED_SUSPECT', `Pelangsir (${s.plate}) ditolak pada ${now.timeStr} (${s.method}, skor ${s.similarity}%).`);
+      appState.pendingSuspect = null;
+      document.getElementById('alert-modal').classList.add('hidden');
+      clearPlateInput();
+      showToast('Kendaraan ditolak & dicatat sebagai pelanggaran.', 'error');
+    }
+
+    async function confirmForceOverride(e) {
+      e.preventDefault();
+      const pin = document.getElementById('override-pin').value;
+      const reason = sanitizeText(document.getElementById('override-reason').value);
+      if (pin !== SUPERVISOR_PIN) {
+        showToast('PIN Pengawas salah!', 'error');
+        return;
+      }
+      const s = appState.pendingSuspect;
+      if (!s) return;
+      const now = getFormattedDateParts();
+      const approvedTx = {
+        id: 'TX-' + Date.now(),
+        date: now.dateStr,
+        day: now.dayName,
+        time: now.timeStr,
+        shift: now.shiftName,
+        plate: s.plate,
+        hasPlate: s.hasPlate,
+        method: s.method + ' (Override)',
+        status: 'APPROVED',
+        operator: appState.session.name,
+        platePhoto: s.platePhoto,
+        vehiclePhoto: s.vehiclePhoto,
+        fingerprint: s.fingerprint,
+        similarity: s.similarity,
+        notes: `FORCE OVERRIDE: ${reason}`,
+        resetCycle: appState.lastResetToken || '',
+        synced: false
+      };
+      await saveNewTransaction(approvedTx);
+      appendAuditLog('FORCE_OVERRIDE', `Override disetujui untuk ${s.plate} oleh ${appState.session.name}. Alasan: ${reason}`);
+      document.getElementById('override-pin').value = '';
+      document.getElementById('override-reason').value = '';
+      appState.pendingSuspect = null;
+      document.getElementById('alert-modal').classList.add('hidden');
+      clearPlateInput();
+      showToast('Force Override berhasil & tercatat di Audit Log.', 'warning');
+    }
+
+    async function executeMidnightAutoReset(isManualSimulation = false) {
+      const now = getFormattedDateParts();
+      const targetDate = isManualSimulation ? now.dateStr : (localStorage.getItem(STORAGE_KEYS.LAST_RESET_DATE) || now.dateStr);
+
+      const dayRecords = getActiveSessionTransactions(targetDate);
+      const approvedCount = dayRecords.filter(t => t.status === 'APPROVED').length;
+      const blockedCount = dayRecords.filter(t => t.status === 'BLOCKED').length;
+      const estLiters = +(approvedCount * 3.5).toFixed(1);
+
+      const rawSnapshot = JSON.stringify(dayRecords);
+      const checksum = await sha256Hex(rawSnapshot + targetDate);
+
+      const archiveEntry = {
+        id: 'ARC-' + targetDate + '-' + Date.now(),
+        archiveDate: targetDate,
+        createdAt: `${now.dateStr} ${now.timeStr}`,
+        totalApproved: approvedCount,
+        totalBlocked: blockedCount,
+        estLiters,
+        checksum: checksum.slice(0, 16).toUpperCase(),
+        transactionsSnapshot: dayRecords,
+        note: isManualSimulation ? 'Simulasi Reset Tampilan Penjualan' : 'Reset Otomatis Penjualan 00:00 WIB'
+      };
+
+      appState.archives.unshift(archiveEntry);
+      safeWriteStorage(STORAGE_KEYS.ARCHIVES, appState.archives);
+
+      appState.lastResetToken = String(Date.now());
+      localStorage.setItem(STORAGE_KEYS.LAST_RESET_DATE, now.dateStr);
+      appendAuditLog('MIDNIGHT_RESET_00', `Reset penjualan aplikasi 00:00 selesai untuk tanggal ${targetDate} (Checksum: ${archiveEntry.checksum}). Data database tetap tersimpan.`);
+      // Commit the protected copy before reporting that reset has completed.
+      try { await writeDurableBackup(); } catch (_) {}
+
+      if (appState.supabaseClient && appState.session?.authMode === 'SUPABASE') {
+        try {
+          await appState.supabaseClient.from('daily_archives').upsert({
+            id: archiveEntry.id,
+            archive_date: archiveEntry.archiveDate + '_' + Date.now(),
+            total_approved: approvedCount,
+            total_blocked: blockedCount,
+            est_liters: estLiters,
+            checksum_sha256: archiveEntry.checksum,
+            snapshot: dayRecords
+          });
+        } catch (_) {}
+      }
+
+      refreshAllViews();
+      if (isManualSimulation) {
+        showToast('Reset Penjualan Aplikasi Selesai! Ringkasan hari ini kembali ke 0 (data database tetap aman).', 'success');
+      }
+    }
+
+    function checkMidnightRollover() {
+      const now = getFormattedDateParts();
+      const lastDate = localStorage.getItem(STORAGE_KEYS.LAST_RESET_DATE);
+      if (!lastDate) {
+        localStorage.setItem(STORAGE_KEYS.LAST_RESET_DATE, now.dateStr);
+        return;
+      }
+      if (lastDate !== now.dateStr) {
+        executeMidnightAutoReset(false);
+      }
+    }
+
+    function switchTab(tabId) {
+      appState.currentTab = tabId;
+      ['scan', 'rekap', 'owner', 'system'].forEach(id => {
+        document.getElementById('tab-' + id).classList.toggle('hidden', id !== tabId);
+        const navBtn = document.getElementById('nav-' + id);
+        navBtn.className = `py-2.5 flex flex-col items-center justify-center gap-1 ${id === tabId ? 'tab-active' : 'tab-inactive'}`;
+      });
+      if (tabId !== 'scan') stopLiveCamera();
+      refreshAllViews();
+    }
+
+    function refreshAllViews() {
+      const now = getFormattedDateParts();
+      const todayTx = getActiveSessionTransactions(now.dateStr);
+      const okCount = todayTx.filter(t => t.status === 'APPROVED').length;
+      const blockedCount = todayTx.filter(t => t.status === 'BLOCKED').length;
+      const noPlateCount = todayTx.filter(t => !t.hasPlate && t.status === 'APPROVED').length;
+
+      document.getElementById('stat-today-ok').textContent = okCount;
+      document.getElementById('stat-today-blocked').textContent = blockedCount;
+      document.getElementById('stat-today-noplate').textContent = noPlateCount;
+
+      renderMiniRecentList(todayTx.slice(0, 3));
+      renderRekapList();
+      renderOwnerDashboard(todayTx, okCount, blockedCount);
+      renderAdminAccountsList();
+      updateMonitoringMetrics();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderMiniRecentList(list) {
+      const el = document.getElementById('recent-mini-list');
+      if (!list.length) {
+        el.innerHTML = '<p class="text-xs text-slate-500">Belum ada kendaraan tercatat hari ini.</p>';
+        return;
+      }
+      el.innerHTML = list.map(tx => `
+        <div onclick="openDetailModal('${tx.id}')" class="flex items-center justify-between p-2.5 rounded-xl bg-white/90 border border-slate-200 cursor-pointer hover:bg-slate-50">
+          <div class="flex items-center gap-2.5">
+            <span class="px-2 py-1 rounded-lg font-mono font-extrabold text-[11px] ${tx.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}">
+              ${sanitizeText(tx.plate || 'TANPA PLAT')}
+            </span>
+            <div>
+              <p class="font-bold text-slate-800 text-xs">${tx.method}</p>
+              <p class="text-[10px] text-slate-500">${tx.day}, ${tx.date} • ${tx.time} (${tx.shift})</p>
+            </div>
+          </div>
+          <span class="text-[10px] font-extrabold ${tx.status === 'APPROVED' ? 'text-emerald-600' : 'text-red-600'}">
+            ${tx.status === 'APPROVED' ? 'LOLOS' : 'DITOLAK'}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    function resetRekapPageAndRender() {
+      appState.rekapPage = 1;
+      renderRekapList();
+    }
+
+    function changeRekapPage(delta) {
+      appState.rekapPage = Math.max(1, appState.rekapPage + delta);
+      renderRekapList();
+    }
+
+    function renderRekapList() {
+      const query = (document.getElementById('rekap-search').value || '').toLowerCase();
+      const shiftFilter = document.getElementById('rekap-shift-filter').value;
+      const statusFilter = document.getElementById('rekap-status-filter').value;
+      const viewFilter = document.getElementById('rekap-view-filter')?.value || 'ACTIVE';
+      const sourceTransactions = viewFilter === 'HIDDEN' ? appState.hiddenTransactions : appState.transactions;
+      const bulkTools = document.getElementById('rekap-bulk-tools');
+      if (bulkTools) bulkTools.classList.toggle('hidden', !appState.session || appState.session.role !== 'ADMIN');
+
+      const filtered = sourceTransactions.filter(tx => {
+        if (shiftFilter !== 'ALL' && tx.shift !== shiftFilter) return false;
+        if (statusFilter !== 'ALL' && tx.status !== statusFilter) return false;
+        if (query) {
+          const hay = `${tx.plate} ${tx.operator} ${tx.date} ${tx.day} ${tx.method}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / appState.rekapPerPage));
+      if (appState.rekapPage > totalPages) appState.rekapPage = totalPages;
+      const start = (appState.rekapPage - 1) * appState.rekapPerPage;
+      const pageItems = filtered.slice(start, start + appState.rekapPerPage);
+
+      document.getElementById('rekap-page-info').textContent = `Halaman ${appState.rekapPage} dari ${totalPages} (${filtered.length} data)`;
+      document.getElementById('btn-prev-page').disabled = appState.rekapPage <= 1;
+      document.getElementById('btn-next-page').disabled = appState.rekapPage >= totalPages;
+
+      const selectedCount = document.getElementById('rekap-selected-count');
+      if (selectedCount) selectedCount.textContent = `${appState.selectedTransactionIds.length} dipilih`;
+      const container = document.getElementById('rekap-list-container');
+      if (!pageItems.length) {
+        container.innerHTML = '<div class="col-span-full glass-card p-8 rounded-3xl border border-white text-center text-xs text-slate-500">Tidak ada transaksi sesuai filter.</div>';
+        return;
+      }
+
+      container.innerHTML = pageItems.map(tx => `
+        <div onclick="openDetailModal('${tx.id}')" class="glass-card rounded-2xl p-3.5 border ${tx.status === 'APPROVED' ? 'border-white' : 'border-red-300 bg-red-50/80'} shadow-sm cursor-pointer hover:shadow-md transition">
+          <div class="flex items-start justify-between gap-2">
+            <label class="${appState.session?.role === 'ADMIN' ? '' : 'hidden'} flex items-center gap-2 text-[10px] font-bold text-slate-600" onclick="event.stopPropagation()">
+              <input type="checkbox" ${appState.selectedTransactionIds.includes(tx.id) ? 'checked' : ''} onchange="toggleRekapTransactionSelection('${tx.id}', this.checked)" aria-label="Pilih transaksi ${sanitizeText(tx.plate || '')}" />
+              Pilih
+            </label>
+            <div class="flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white font-mono font-extrabold text-xs">
+                  ${sanitizeText(tx.plate || 'TANPA PLAT')}
+                </span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${tx.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}">
+                  ${tx.status === 'APPROVED' ? 'TERVERIFIKASI' : 'DITOLAK'}
+                </span>
+                <span class="text-[10px] ${tx.synced ? 'text-emerald-600' : 'text-slate-500'}" title="${tx.synced ? 'Tersimpan di Cloud' : 'Lokal'}">
+                  ${tx.synced ? '☁' : '📱'}
+                </span>
+              </div>
+              <p class="text-[11px] font-bold text-slate-800 mt-1.5">${tx.day}, ${tx.date} • <span class="font-mono">${tx.time}</span></p>
+              <p class="text-[10px] text-slate-600">${tx.shift} • Operator: ${sanitizeText(tx.operator)}</p>
+            </div>
+            ${tx.vehiclePhoto ? `<img src="${tx.vehiclePhoto}" class="w-16 h-12 object-cover rounded-xl border border-slate-300 shrink-0" alt="Motor" />` : (tx.platePhoto ? `<img src="${tx.platePhoto}" class="w-16 h-12 object-cover rounded-xl border border-slate-300 shrink-0" alt="Plat" />` : '')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleRekapTransactionSelection(txId, checked) {
+      if (!requireOwnerForTransactionMaintenance()) return;
+      const ids = new Set(appState.selectedTransactionIds || []);
+      if (checked) ids.add(txId); else ids.delete(txId);
+      appState.selectedTransactionIds = Array.from(ids);
+      const count = document.getElementById('rekap-selected-count');
+      if (count) count.textContent = `${appState.selectedTransactionIds.length} dipilih`;
+    }
+
+    function selectVisibleRekapTransactions() {
+      if (!requireOwnerForTransactionMaintenance()) return;
+      const query = (document.getElementById('rekap-search').value || '').toLowerCase();
+      const shiftFilter = document.getElementById('rekap-shift-filter').value;
+      const statusFilter = document.getElementById('rekap-status-filter').value;
+      const viewFilter = document.getElementById('rekap-view-filter')?.value || 'ACTIVE';
+      const source = viewFilter === 'HIDDEN' ? appState.hiddenTransactions : appState.transactions;
+      const filtered = source.filter(tx => {
+        if (shiftFilter !== 'ALL' && tx.shift !== shiftFilter) return false;
+        if (statusFilter !== 'ALL' && tx.status !== statusFilter) return false;
+        if (query && !`${tx.plate} ${tx.operator} ${tx.date} ${tx.day} ${tx.method}`.toLowerCase().includes(query)) return false;
+        return true;
+      });
+      const start = (appState.rekapPage - 1) * appState.rekapPerPage;
+      const visible = filtered.slice(start, start + appState.rekapPerPage);
+      const ids = new Set(appState.selectedTransactionIds || []);
+      visible.forEach(tx => ids.add(tx.id));
+      appState.selectedTransactionIds = Array.from(ids);
+      renderRekapList();
+    }
+
+    function clearRekapTransactionSelection() {
+      appState.selectedTransactionIds = [];
+      renderRekapList();
+    }
+
+    async function permanentlyDeleteSelectedTransactions() {
+      if (!requireOwnerForTransactionMaintenance()) return;
+      const ids = new Set(appState.selectedTransactionIds || []);
+      if (!ids.size) { showToast('Pilih minimal satu transaksi terlebih dahulu.', 'warning'); return; }
+      const selected = [...appState.transactions, ...appState.hiddenTransactions].filter(tx => ids.has(tx.id));
+      if (!selected.length) { clearRekapTransactionSelection(); showToast('Transaksi yang dipilih tidak ditemukan.', 'warning'); return; }
+      const totalPhotos = selected.reduce((n, tx) => n + (tx.vehiclePhoto ? 1 : 0) + (tx.platePhoto ? 1 : 0), 0);
+      const summary = selected.slice(0, 5).map(tx => `${tx.plate || 'TANPA PLAT'} (${tx.date} ${tx.time})`).join('\n');
+      const phrase = `HAPUS PERMANEN ${selected.length}`;
+      const typed = prompt(`PERINGATAN: ${selected.length} transaksi akan dihapus permanen, termasuk hingga ${totalPhotos} foto bukti.\n\n${summary}${selected.length > 5 ? `\n...dan ${selected.length - 5} transaksi lainnya` : ''}\n\nKetik persis: ${phrase}`);
+      if (typed !== phrase) {
+        if (typed !== null) showToast('Konfirmasi tidak cocok. Tidak ada data yang dihapus.', 'warning');
+        return;
+      }
+      if (!confirm(`Konfirmasi terakhir: hapus permanen ${selected.length} transaksi dari perangkat ini? Data tidak dapat dipulihkan kecuali masih ada salinan cadangan lama.`)) return;
+
+      const deletedIds = new Set(selected.map(tx => tx.id));
+      appState.transactions = appState.transactions.filter(tx => !deletedIds.has(tx.id));
+      appState.hiddenTransactions = appState.hiddenTransactions.filter(tx => !deletedIds.has(tx.id));
+      for (const archive of appState.archives) {
+        if (!Array.isArray(archive.transactionsSnapshot)) continue;
+        const before = archive.transactionsSnapshot.length;
+        archive.transactionsSnapshot = archive.transactionsSnapshot.filter(tx => !deletedIds.has(tx.id));
+        if (archive.transactionsSnapshot.length !== before) {
+          archive.totalApproved = archive.transactionsSnapshot.filter(tx => tx.status === 'APPROVED').length;
+          archive.totalBlocked = archive.transactionsSnapshot.filter(tx => tx.status === 'BLOCKED').length;
+          archive.estLiters = +(archive.totalApproved * 3.5).toFixed(1);
+          archive.checksum = (await sha256Hex(JSON.stringify(archive.transactionsSnapshot) + archive.archiveDate)).slice(0, 16).toUpperCase();
+        }
+      }
+      appState.selectedTransactionIds = [];
+      safeWriteStorage(STORAGE_KEYS.TRANSACTIONS, appState.transactions);
+      safeWriteStorage(STORAGE_KEYS.HIDDEN_TRANSACTIONS, appState.hiddenTransactions);
+      safeWriteStorage(STORAGE_KEYS.ARCHIVES, appState.archives);
+      appendAuditLog('BULK_PERMANENT_DELETE', `Owner menghapus permanen ${selected.length} transaksi dan ${totalPhotos} foto bukti dari rekap/arsip lokal.`);
+      try {
+        await writeDurableBackup();
+      } catch (err) {
+        showToast('Data utama sudah dihapus, tetapi pembaruan cadangan otomatis gagal. Periksa ruang penyimpanan dan unduh JSON.', 'error');
+      }
+      appState.rekapPage = 1;
+      refreshAllViews();
+      showToast(`${selected.length} transaksi dan foto terkait dihapus dari penyimpanan lokal.`, 'success');
+    }
+
+    function openDetailModal(txId) {
+      const isHidden = appState.hiddenTransactions.some(t => t.id === txId);
+      const tx = appState.transactions.find(t => t.id === txId) || appState.hiddenTransactions.find(t => t.id === txId);
+      if (!tx) return;
+      const body = document.getElementById('detail-modal-body');
+      body.innerHTML = `
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-100">
+          <div>
+            <p class="text-[10px] font-bold text-slate-500">NOMOR POLISI</p>
+            <p class="text-lg font-mono font-black text-slate-900">${sanitizeText(tx.plate || 'TANPA PLAT')}</p>
+          </div>
+          <span class="px-3 py-1 rounded-xl text-xs font-extrabold ${tx.status === 'APPROVED' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}">
+            ${tx.status === 'APPROVED' ? 'TERVERIFIKASI' : 'DITOLAK'}
+          </span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[11px]">
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-400 block">Hari & Tanggal</span><strong>${tx.day}, ${tx.date}</strong></div>
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-400 block">Waktu & Shift</span><strong>${tx.time} (${tx.shift})</strong></div>
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-400 block">Metode</span><strong>${tx.method}</strong></div>
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-400 block">Operator</span><strong>${sanitizeText(tx.operator)}</strong></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <p class="text-[10px] font-bold text-slate-500 mb-1">1. Bukti Plat Nomor</p>
+            ${tx.platePhoto ? `<img src="${tx.platePhoto}" class="w-full h-32 object-cover rounded-xl border" />` : `<div class="h-32 rounded-xl bg-slate-100 flex items-center justify-center text-[10px] text-slate-400">Input Teks Plat</div>`}
+          </div>
+          <div>
+            <p class="text-[10px] font-bold text-slate-500 mb-1">2. Foto Fisik Kendaraan</p>
+            ${tx.vehiclePhoto ? `<img src="${tx.vehiclePhoto}" class="w-full h-32 object-cover rounded-xl border" />` : `<div class="h-32 rounded-xl bg-slate-100 flex items-center justify-center text-[10px] text-slate-400">Tanpa Foto Fisik</div>`}
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-200">Catatan: ${sanitizeText(tx.notes)}</p>
+        <div class="grid grid-cols-1 gap-2 pt-1">
+          ${isHidden ? `
+            <button type="button" onclick="restoreArchivedTransaction('${tx.id}')" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs">KEMBALIKAN KE TRANSAKSI AKTIF</button>
+            <button type="button" onclick="permanentlyDeleteArchivedTransaction('${tx.id}')" class="w-full py-2.5 rounded-xl bg-red-700 text-white font-extrabold text-xs">HAPUS PERMANEN</button>
+          ` : `
+            <button type="button" onclick="archiveTransaction('${tx.id}')" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs">SEMBUNYIKAN & PINDAHKAN KE ARSIP</button>
+          `}
+        </div>
+      `;
+      document.getElementById('detail-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function requireOwnerForTransactionMaintenance() {
+      if (!appState.session || appState.session.role !== 'ADMIN') {
+        showToast('Fitur ini hanya dapat digunakan Owner.', 'error');
+        return false;
+      }
+      return true;
+    }
+
+    async function persistTransactionMaintenance() {
+      safeWriteStorage(STORAGE_KEYS.TRANSACTIONS, appState.transactions);
+      safeWriteStorage(STORAGE_KEYS.HIDDEN_TRANSACTIONS, appState.hiddenTransactions);
+      appendAuditLog('TRANSACTION_MAINTENANCE', 'Perubahan status/arsip transaksi dilakukan oleh Owner.');
+      await writeDurableBackup();
+      refreshAllViews();
+    }
+
+    async function archiveTransaction(txId) {
+      if (!requireOwnerForTransactionMaintenance()) return;
+      const index = appState.transactions.findIndex(t => t.id === txId);
+      if (index < 0) return;
+      const tx = appState.transactions[index];
+      if (!confirm(`Pindahkan transaksi ${tx.plate || 'tanpa plat'} tanggal ${tx.date} ke Arsip Transaksi? Data tidak dihapus permanen dan dapat dikembalikan.`)) return;
+      appState.transactions.splice(index, 1);
+      appState.hiddenTransactions.unshift({ ...tx, archivedAt: new Date().toISOString(), archivedBy: appState.session.name || 'Owner' });
+      await persistTransactionMaintenance();
+      closeDetailModal();
+      const view = document.getElementById('rekap-view-filter');
+      if (view) view.value = 'HIDDEN';
+      resetRekapPageAndRender();
+      showToast('Transaksi dipindahkan ke arsip dan masih bisa dikembalikan.', 'success');
+    }
+
+    async function restoreArchivedTransaction(txId) {
+      if (!requireOwnerForTransactionMaintenance()) return;
+      const index = appState.hiddenTransactions.findIndex(t => t.id === txId);
+      if (index < 0) return;
+      const tx = appState.hiddenTransactions[index];
+      if (!confirm(`Kembalikan transaksi ${tx.plate || 'tanpa plat'} ke rekap aktif?`)) return;
+      appState.hiddenTransactions.splice(index, 1);
+      const restored = { ...tx };
+      delete restored.archivedAt;
+      delete restored.archivedBy;
+      appState.transactions.unshift(restored);
+      await persistTransactionMaintenance();
+      closeDetailModal();
+      const view = document.getElementById('rekap-view-filter');
+      if (view) view.value = 'ACTIVE';
+      resetRekapPageAndRender();
+      showToast('Transaksi berhasil dikembalikan ke rekap aktif.', 'success');
+    }
+
+    async function permanentlyDeleteArchivedTransaction(txId) {
+      if (!requireOwnerForTransactionMaintenance()) return;
+      const tx = appState.hiddenTransactions.find(t => t.id === txId);
+      if (!tx) return;
+      const phrase = `HAPUS ${String(tx.plate || 'TANPA PLAT').toUpperCase()}`;
+      const typed = prompt(`PERINGATAN: Penghapusan permanen tidak dapat dibatalkan.
+
+Transaksi: ${tx.plate || 'Tanpa plat'} • ${tx.date} ${tx.time}
+
+Ketik persis: ${phrase}`);
+      if (typed !== phrase) {
+        if (typed !== null) showToast('Teks konfirmasi tidak cocok. Transaksi tidak dihapus.', 'warning');
+        return;
+      }
+      if (!confirm('Konfirmasi terakhir: hapus transaksi ini secara permanen dari arsip perangkat? Pastikan file cadangan sudah diunduh jika diperlukan.')) return;
+      appState.hiddenTransactions = appState.hiddenTransactions.filter(t => t.id !== txId);
+      // Hapus juga salinan transaksi dari snapshot arsip harian dan hitung ulang checksum.
+      for (const archive of appState.archives) {
+        if (!Array.isArray(archive.transactionsSnapshot)) continue;
+        const beforeCount = archive.transactionsSnapshot.length;
+        archive.transactionsSnapshot = archive.transactionsSnapshot.filter(item => item.id !== txId);
+        if (archive.transactionsSnapshot.length !== beforeCount) {
+          archive.totalApproved = archive.transactionsSnapshot.filter(item => item.status === 'APPROVED').length;
+          archive.totalBlocked = archive.transactionsSnapshot.filter(item => item.status === 'BLOCKED').length;
+          archive.estLiters = +(archive.totalApproved * 3.5).toFixed(1);
+          const archiveHash = await sha256Hex(JSON.stringify(archive.transactionsSnapshot) + archive.archiveDate);
+          archive.checksum = archiveHash.slice(0, 16).toUpperCase();
+        }
+      }
+      appendAuditLog('PERMANENT_DELETE', `Owner menghapus permanen transaksi ${tx.plate || 'tanpa plat'} tanggal ${tx.date} ${tx.time}, termasuk salinannya pada arsip harian.`);
+      safeWriteStorage(STORAGE_KEYS.HIDDEN_TRANSACTIONS, appState.hiddenTransactions);
+      safeWriteStorage(STORAGE_KEYS.ARCHIVES, appState.archives);
+      await writeDurableBackup();
+      refreshAllViews();
+      closeDetailModal();
+      resetRekapPageAndRender();
+      showToast('Transaksi dihapus permanen dari arsip perangkat.', 'success');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+    }
+
+    function renderOwnerDashboard(todayTx, okCount, blockedCount) {
+      document.getElementById('owner-kpi-approved').textContent = okCount;
+      document.getElementById('owner-kpi-liters').textContent = (okCount * 3.5).toFixed(1) + ' L';
+      document.getElementById('owner-kpi-blocked').textContent = blockedCount;
+      document.getElementById('owner-kpi-archives').textContent = appState.archives.length;
+
+      const shifts = ['Shift 1', 'Shift 2', 'Shift 3'];
+      const maxVal = Math.max(1, ...shifts.map(s => todayTx.filter(t => t.shift === s && t.status === 'APPROVED').length));
+      document.getElementById('owner-shift-bars').innerHTML = shifts.map(s => {
+        const cnt = todayTx.filter(t => t.shift === s && t.status === 'APPROVED').length;
+        const pct = Math.round((cnt / maxVal) * 100);
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-bold mb-1">
+              <span>${s}</span>
+              <span class="text-emerald-700">${cnt} motor (${(cnt * 3.5).toFixed(1)} L)</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200/80 rounded-full overflow-hidden">
+              <div class="h-full bg-emerald-500 rounded-full transition-all" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const arcEl = document.getElementById('owner-archives-list');
+      if (!appState.archives.length) {
+        arcEl.innerHTML = '<p class="text-xs text-slate-500">Belum ada arsip harian tersimpan.</p>';
+      } else {
+        arcEl.innerHTML = appState.archives.map(a => `
+          <div class="p-3 rounded-xl bg-white/90 border border-slate-200 flex items-center justify-between">
+            <div>
+              <p class="font-extrabold text-slate-800">Arsip Tanggal ${a.archiveDate}</p>
+              <p class="text-[10px] text-slate-500">Lolos: ${a.totalApproved} • Ditolak: ${a.totalBlocked} • Est: ${a.estLiters} L</p>
+            </div>
+            <span class="px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-mono text-[10px] font-bold">SHA:${a.checksum}</span>
+          </div>
+        `).join('');
+      }
+
+      const audEl = document.getElementById('owner-audit-list');
+      audEl.innerHTML = appState.auditLogs.slice(0, 25).map(a => `
+        <div class="p-2.5 rounded-xl bg-white/90 border border-slate-200">
+          <div class="flex justify-between text-[10px] font-bold text-slate-500">
+            <span>${a.eventType} • ${sanitizeText(a.actorName)} (${a.actorRole})</span>
+            <span>${a.timestamp}</span>
+          </div>
+          <p class="text-slate-800 mt-0.5">${sanitizeText(a.detail)}</p>
+        </div>
+      `).join('') || '<p class="text-slate-500">Belum ada catatan audit.</p>';
+    }
+
+    function renderAdminAccountsList() {
+      const el = document.getElementById('admin-accounts-list');
+      if (!el) return;
+      el.innerHTML = appState.accounts.map(acc => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-white/90 border border-slate-200 text-xs">
+          <div>
+            <span class="font-extrabold text-slate-800">${sanitizeText(acc.name)}</span>
+            <span class="ml-1.5 px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">${acc.role}</span>
+            <p class="text-[10px] text-slate-500">ID: ${sanitizeText(acc.email)} • Pass: ${sanitizeText(acc.pass)}</p>
+          </div>
+          <button type="button" onclick="deleteLocalAccount('${acc.id}')"
+            class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold text-[11px] border border-red-200">
+            Hapus
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function updateMonitoringMetrics() {
+      const online = navigator.onLine;
+      const netEl = document.getElementById('mon-net-status');
+      if (netEl) {
+        netEl.textContent = online ? 'ONLINE' : 'OFFLINE';
+        netEl.className = `font-extrabold mt-0.5 ${online ? 'text-emerald-600' : 'text-red-600'}`;
+      }
+      const camEl = document.getElementById('mon-camera-status');
+      if (camEl) {
+        const hasCam = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+        camEl.textContent = hasCam ? (appState.facingMode === 'user' ? 'DEPAN' : 'BELAKANG') : 'GALERI';
+      }
+
+      const unsynced = appState.transactions.filter(t => !t.synced).length;
+      const apiEl = document.getElementById('mon-api-queue');
+      if (apiEl) apiEl.textContent = `${unsynced} antre`;
+
+      let bytes = 0;
+      try {
+        for (let k in localStorage) {
+          if (Object.prototype.hasOwnProperty.call(localStorage, k)) bytes += (localStorage[k].length + k.length) * 2;
+        }
+      } catch (_) {}
+      const stEl = document.getElementById('mon-storage-usage');
+      if (stEl) stEl.textContent = `${Math.round(bytes / 1024)} KB`;
+    }
+
+    function exportTransactionsCsv() {
+      if (!appState.transactions.length) {
+        showToast('Belum ada data transaksi untuk diunduh.', 'warning');
+        return;
+      }
+      const headers = ['ID', 'Tanggal', 'Hari', 'Waktu', 'Shift', 'Plat Nomor', 'Metode', 'Status', 'Operator', 'Catatan'];
+      const rows = appState.transactions.map(t => [
+        t.id, t.date, t.day, t.time, t.shift, t.plate || 'TANPA PLAT', t.method, t.status, t.operator, t.notes
+      ].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const now = getFormattedDateParts();
+      a.href = url;
+      a.download = `Rekap_SISTEM_SPBU_NGABENREJO_${now.dateStr}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Laporan Excel (.CSV) berhasil diunduh.', 'success');
+    }
+
+    function startClockTicker() {
+      const tick = () => {
+        const now = getNowWIB();
+        const parts = getFormattedDateParts(now);
+
+        const hClock = document.getElementById('header-clock');
+        const hDate = document.getElementById('header-date');
+        const mDate = document.getElementById('mobile-date-label');
+        const mShift = document.getElementById('mobile-shift-label');
+        const mClock = document.getElementById('mobile-clock-label');
+        const hUser = document.getElementById('header-user-info');
+        const pbShift = document.getElementById('plate-box-shift');
+        const pbDate = document.getElementById('plate-box-date');
+        const pbTime = document.getElementById('plate-box-time');
+
+        if (hClock) hClock.textContent = `${parts.timeStr} WIB`;
+        if (hDate) hDate.textContent = parts.prettyDate;
+        if (mDate) mDate.textContent = parts.prettyDate;
+        if (mShift) mShift.textContent = `${parts.shiftName} (${parts.shiftRange})`;
+        if (mClock) mClock.textContent = parts.timeStr;
+        if (hUser && appState.session) hUser.textContent = `${appState.session.name} • ${parts.shiftName}`;
+        if (pbShift) pbShift.textContent = `${parts.shiftName} (${parts.shiftRange})`;
+        if (pbDate) pbDate.textContent = parts.prettyDate;
+        if (pbTime) pbTime.textContent = `${parts.timeStr} WIB`;
+
+        const secsPassed = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+        const secsLeft = Math.max(0, 86400 - secsPassed);
+        const remH = pad2(Math.floor(secsLeft / 3600));
+        const remM = pad2(Math.floor((secsLeft % 3600) / 60));
+        const remS = pad2(secsLeft % 60);
+        const cdEl = document.getElementById('midnight-countdown');
+        if (cdEl) cdEl.textContent = `${remH}:${remM}:${remS}`;
+
+        checkMidnightRollover();
+      };
+      tick();
+      setInterval(tick, 1000);
+    }
+
+    window.addEventListener('online', () => { updateMonitoringMetrics(); syncAllWithSupabase(false); });
+    window.addEventListener('offline', () => { updateMonitoringMetrics(); });
+
+    window.onload = async function () {
+      initSpbuBackgroundLayer();
+
+      const savedPrefs = safeReadStorage(STORAGE_KEYS.DEVICE_PREFS, null);
+      if (savedPrefs && savedPrefs.facingMode) {
+        appState.facingMode = savedPrefs.facingMode;
+      }
+
+      const savedAccounts = safeReadStorage(STORAGE_KEYS.ACCOUNTS, null);
+      const savedOwner = Array.isArray(savedAccounts)
+        ? savedAccounts.find(a => a && a.role === 'ADMIN' && a.email && a.pass)
+        : null;
+      // Single-account mode: apply the configured Owner credentials from this HTML file.
+      // This intentionally replaces any previously saved Owner ID/password on this device.
+      const singleOwner = { ...DEFAULT_LOCAL_ACCOUNTS[0] };
+      appState.accounts = [{ ...singleOwner, role: 'ADMIN' }];
+      safeWriteStorage(STORAGE_KEYS.ACCOUNTS, appState.accounts);
+
+      appState.transactions = safeReadStorage(STORAGE_KEYS.TRANSACTIONS, []);
+      appState.hiddenTransactions = safeReadStorage(STORAGE_KEYS.HIDDEN_TRANSACTIONS, []);
+      appState.archives = safeReadStorage(STORAGE_KEYS.ARCHIVES, []);
+      appState.auditLogs = safeReadStorage(STORAGE_KEYS.AUDIT, []);
+
+      // Restore protected IndexedDB copy if localStorage was cleared or is empty.
+      if (!appState.transactions.length && !appState.hiddenTransactions.length && !appState.archives.length && !appState.auditLogs.length) {
+        await restoreDurableBackup(false);
+      } else {
+        scheduleDurableBackup();
+      }
+
+      // Local-only mode: no Supabase client is initialized and no data is sent to cloud.
+      appState.sbConfig = { url: '', publishableKey: '' };
+      appState.supabaseClient = null;
+      appState.dbConnected = false;
+
+      const savedSession = safeReadStorage(STORAGE_KEYS.SESSION, null);
+      if (savedSession && savedSession.authMode === 'LOCAL' && savedSession.id === appState.accounts[0].id) {
+        appState.session = savedSession;
+      } else {
+        appState.session = null;
+        localStorage.removeItem(STORAGE_KEYS.SESSION);
+      }
+
+      // Ask supported browsers to retain this site's local data when possible.
+      if (navigator.storage && navigator.storage.persist) {
+        try { await navigator.storage.persist(); } catch (_) {}
+      }
+      try { await writeDurableBackup(); }
+      catch (err) {
+        const status = document.getElementById('backup-status');
+        if (status) status.textContent = 'Cadangan belum aktif: ' + (err.message || 'penyimpanan browser gagal');
+      }
+
+      checkMidnightRollover();
+      startClockTicker();
+      if (appState.session) enterMainApp();
+      else renderAuthScreen();
+      if (window.lucide) lucide.createIcons();
+    };
+  </script>
+</body>
+</html>
